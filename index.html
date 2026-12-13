@@ -1678,17 +1678,6 @@
       overflow-y: scroll;
       overscroll-behavior-y: contain;
       scrollbar-gutter: stable;
-      scrollbar-width: thin;
-      scrollbar-color: var(--border-strong) transparent;
-    }
-    #vos-daily-panel-dashboard .st-daily-dashboard-grid::-webkit-scrollbar,
-    #vos-dashboard-stopped-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
-    #vos-daily-panel-dashboard .st-daily-dashboard-grid::-webkit-scrollbar-thumb,
-    #vos-dashboard-stopped-scroll::-webkit-scrollbar-thumb {
-      background: var(--border-strong);
-      border: 2px solid transparent;
-      border-radius: 999px;
-      background-clip: padding-box;
     }
     #vos-daily-panel-dashboard .st-daily-dashboard-grid:focus-visible,
     #vos-dashboard-stopped-scroll:focus-visible {
@@ -2937,16 +2926,22 @@
     }
     #print-hdr { display: none; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 
-    /* Scrollbars */
-    ::-webkit-scrollbar { width: 10px; height: 10px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
-    ::-webkit-scrollbar-thumb:hover { background: var(--text-3); border: 2px solid transparent; background-clip: padding-box; }
-    ::-webkit-scrollbar-corner { background: transparent; }
-    /* Keep every scrollable panel functional while removing visual scrollbar
-       clutter. Mouse wheel, trackpad, keyboard and touch scrolling still work. */
-    * { scrollbar-width: none; }
-    *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    /* Show the scrollbar whenever a scroll area overflows. Explicit sizing
+       keeps the track visible in Chromium and WebKit. */
+    @media not all and (forced-colors: active) {
+      ::-webkit-scrollbar { width: 10px; height: 10px; }
+      ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--surface-2); }
+      ::-webkit-scrollbar-thumb {
+        background: var(--text-3);
+        border: 1px solid transparent;
+        border-radius: var(--r-pill, 999px);
+        background-clip: padding-box;
+      }
+      ::-webkit-scrollbar-thumb:hover { background-color: var(--text-2); }
+      @supports not selector(::-webkit-scrollbar) {
+        * { scrollbar-color: var(--text-3) var(--surface-2); }
+      }
+    }
 
     /* Motion polish */
     @keyframes viewIn {
@@ -4411,9 +4406,7 @@
         overflow-x: auto;
         overflow-y: hidden;
         white-space: nowrap;
-        scrollbar-width: none;
       }
-      #statusbar::-webkit-scrollbar { display: none; }
       #statusbar .sb-pane { flex: 0 0 auto; min-width: max-content; white-space: nowrap; }
     }
     @media (max-width: 760px) {
@@ -5180,6 +5173,11 @@
     }
     #sms-confirm-box.dialog-notice #sms-confirm-cancel { display: none; }
     #sms-confirm-box.dialog-notice #sms-confirm-ok { min-width: 118px; }
+    #sms-confirm-box.dialog-notice #sms-confirm-text {
+      max-height: min(55vh, 25rem);
+      overflow-y: auto;
+      overflow-wrap: anywhere;
+    }
     #sms-credential-otp-box .dlg-tb,
     #stats-view-guide-box .dlg-tb { justify-content: flex-start; }
     #sms-credential-otp-box .sms-credential-otp-close,
@@ -5437,7 +5435,6 @@
     .nav-scroll {
       flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
       padding: 8px 7px 12px;
-      scrollbar-width: thin;
     }
     .nav-group + .nav-group { margin-top: 1px; }
 
@@ -5648,7 +5645,6 @@
       border: 0; border-bottom: 1px solid var(--border);
       border-radius: 0; box-shadow: none;
       overflow-x: auto; overflow-y: hidden;
-      scrollbar-width: thin;
     }
     #toolbar > .tbtn[id^="tnav-"],
     #toolbar > #voip-action-menu,
@@ -6159,7 +6155,6 @@
       flex: 1 1 auto; min-width: 0;
       flex-wrap: nowrap;
       overflow-x: auto; overflow-y: hidden;
-      scrollbar-width: thin;
       border-bottom: 0;
     }
     .daily-workspace-nav > .st-daily-export-actions {
@@ -6670,7 +6665,6 @@
     .nav-scroll {
       flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden;
       padding: 10px 10px 14px;
-      scrollbar-width: thin;
     }
     .nav-group + .nav-group { margin-top: 2px; }
 
@@ -7001,7 +6995,7 @@
     }
     .important-notification-title { font-size: 12px; font-weight: 800; color: var(--text); }
     .important-notification-count { font: 600 10px/1 var(--mono); color: var(--text-3); }
-    #important-notification-list { max-height: min(48vh, 350px); overflow-y: auto; padding: 6px; scrollbar-width: thin; }
+    #important-notification-list { max-height: min(48vh, 350px); overflow-y: auto; padding: 6px; }
     .important-notification-row {
       display: flex; align-items: stretch; gap: 2px;
       min-height: 62px; border-radius: var(--r-md);
@@ -7054,7 +7048,6 @@
       background: var(--surface);
       border-radius: var(--r-lg);
       box-shadow: var(--neu-floating);
-      scrollbar-width: thin;
     }
     #nav-search-panel[hidden] { display: none; }
     .nav-find-group { padding: 7px 9px 5px; }
@@ -7123,7 +7116,6 @@
       margin: 16px 18px 0;
       flex-wrap: nowrap;
       overflow-x: auto; overflow-y: hidden;
-      scrollbar-width: thin;
     }
     /* Stats uses one workspace-level subnav anchor. It keeps the Summary
        gutter on every Stats view instead of inheriting padding or max-width
@@ -7924,7 +7916,6 @@
       flex: 0 1 auto; min-width: 0;
       flex-wrap: nowrap;
       overflow-x: auto; overflow-y: hidden;
-      scrollbar-width: thin;
     }
     .daily-workspace-nav > .st-daily-export-actions {
       flex: 0 0 auto; margin-left: auto; align-self: center; padding-bottom: 0;
@@ -8052,9 +8043,8 @@
       font-size: 10.5px; color: var(--text-3);
       background: var(--surface-2);
       border: 0; border-top: 1px solid var(--border); box-shadow: none;
-      overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+      overflow-x: auto; overflow-y: hidden;
     }
-    #statusbar::-webkit-scrollbar { display: none; }
     #statusbar .sb-pane {
       flex: 0 0 auto; min-width: 0; padding: 0 12px;
       border: 0; white-space: nowrap;
@@ -10951,7 +10941,7 @@
 
 <!-- Shared premium app confirmation dialog -->
 <div id="sms-confirm-overlay">
-  <div id="sms-confirm-box">
+  <div id="sms-confirm-box" role="dialog" aria-modal="true" aria-labelledby="sms-confirm-title" aria-describedby="sms-confirm-text">
     <div class="dlg-tb"><span id="sms-confirm-title">Confirm Action</span></div>
     <div class="ui-text-micro" style="padding:12px">
       <div id="sms-confirm-text" style="margin-bottom:12px;line-height:1.35">Confirm action?</div>
@@ -23573,11 +23563,51 @@ function normalizeSmsClient(row) {
   return out;
 }
 
-// One entry = one client + one destination + one Sender ID.
-// Same client & destination but a different Sender ID is a separate entry, so
-// adding it no longer overwrites/merges into the existing one.
+// Exact Sender ID list for CSV metadata updates. New entries check individual
+// Sender IDs per vendor across all rows for the same client and destination.
 function smsRouteKey(r) {
-  return [r.client, r.destination, r.sender_id].map(v => String(v || '').trim().toLowerCase()).join('|');
+  const senderIds = smsSplitMulti(normalizeSmsSenderIds(r.sender_id)).map(id => id.toUpperCase()).sort();
+  return JSON.stringify([smsRouteLocationKey(r), senderIds]);
+}
+
+function smsRouteLocationKey(row) {
+  return JSON.stringify([row.client, row.destination].map(value => String(value ?? '').trim().toLowerCase()));
+}
+
+function planSmsRouteAdd(routes, row) {
+  const location = smsRouteLocationKey(row);
+  const matching = routes.filter(route => smsRouteLocationKey(route) === location);
+  const senderIds = smsSplitMulti(normalizeSmsSenderIds(row.sender_id));
+  const vendors = smsSplitMulti(normalizeSmsVendors(row.vendor));
+  const coveredByVendor = new Map(vendors.map(vendor => [vendor, new Set()]));
+  for (const route of matching) {
+    const savedIds = smsSplitMulti(route.sender_id).map(id => id.toUpperCase());
+    for (const vendor of smsSplitMulti(normalizeSmsVendors(route.vendor))) {
+      const covered = coveredByVendor.get(vendor);
+      if (covered) savedIds.forEach(id => covered.add(id));
+    }
+  }
+
+  // Vendors can share a row when they need the same IDs. This also keeps
+  // their priority order together when they are saved as a group.
+  const groupsByIds = new Map();
+  for (const [vendor, covered] of coveredByVendor) {
+    const missing = senderIds.filter(id => !covered.has(id.toUpperCase()));
+    const key = JSON.stringify(missing);
+    if (!groupsByIds.has(key)) groupsByIds.set(key, { senderIds: missing, vendors: [] });
+    groupsByIds.get(key).vendors.push(vendor);
+  }
+
+  const groups = [...groupsByIds.values()];
+  const priorities = smsSplitMulti(normalizeSmsPriorityVendor(row.priority_vendor));
+  const entries = groups.filter(group => group.senderIds.length).map((group, index) => ({
+    ...row,
+    id: index === 0 ? row.id : smsId(),
+    sender_id: group.senderIds.join(', '),
+    vendor: group.vendors.join(', '),
+    priority_vendor: priorities.filter(vendor => group.vendors.includes(vendor)).join(', ')
+  }));
+  return { entries, groups, senderIdCount: senderIds.length, hasMatchingRoute: matching.length > 0 };
 }
 
 function smsTabCfg(tab=smsActiveTab) {
@@ -25384,6 +25414,20 @@ window.newSmsClient = (showToast=true) => {
   if (showToast) toast(`Ready for a new ${smsTabCfg().label} route`, 'ok');
 };
 
+function showSmsRouteAddNotice({ groups, senderIdCount, entries }) {
+  const summary = groups.map(({ vendors, senderIds }) => {
+    const names = `<strong>${esc(vendors.join(', '))}</strong>`;
+    const count = senderIds.length;
+    return count
+      ? `<strong>${count} of ${senderIdCount}</strong> Sender IDs were missing for ${names}. A separate entry was created for those IDs.`
+      : `All <strong>${senderIdCount}</strong> Sender IDs are already registered for ${names}.`;
+  }).join('<br><br>');
+  const title = entries.length ? 'SMS routes saved' : 'No new SMS routes';
+  const focusSave = () => document.getElementById('sms-save-btn')?.focus();
+  openSmsConfirm(summary, 'Done', focusSave, title, focusSave, 'notice');
+  document.getElementById('sms-confirm-ok')?.focus();
+}
+
 window.saveSmsClient = () => {
   if (!canManageSmsRegisters()) { toast('Saving SMS routes requires admin or semi-admin access.', 'err'); return; }
   const additionalSidInput = smsFormValue('sms-additional-sender-id');
@@ -25413,21 +25457,31 @@ window.saveSmsClient = () => {
   if (row.platform === 'Email' && !row.emails) { toast('Email platform needs email address(es)', 'err'); document.getElementById('sms-emails')?.focus(); return; }
   const idx = smsEditingId ? smsClients.findIndex(r => r.id === smsEditingId) : -1;
   const wasEdit = idx >= 0;
-  let savedId = row.id;
-  if (idx >= 0) {
+  let added = null;
+  let savedIds = [row.id];
+  if (wasEdit) {
     smsClients[idx] = row;
   } else {
-    const dupeIdx = smsClients.findIndex(r => smsRouteKey(r) === smsRouteKey(row));
-    if (dupeIdx >= 0) { smsClients[dupeIdx] = smsMergeRoute(smsClients[dupeIdx], row); savedId = smsClients[dupeIdx].id; }
-    else smsClients.push(row);
+    added = planSmsRouteAdd(smsClients, row);
+    if (!added.entries.length) {
+      showSmsRouteAddNotice(added);
+      return;
+    }
+    smsClients.push(...added.entries);
+    savedIds = added.entries.map(entry => entry.id);
   }
   // Keep the two latest saved routes in rows 1 and 2 until the user sorts a column.
+  const savedId = savedIds[0];
   const recentIds = smsRecentIdsByTab[smsActiveTab];
-  smsRecentIdsByTab[smsActiveTab] = [savedId, ...recentIds.filter(id => id !== savedId)].slice(0, 2);
+  smsRecentIdsByTab[smsActiveTab] = [...new Set([...savedIds, ...recentIds])].slice(0, 2);
   saveSmsClients();
   updateSmsDatalists();
   revealSmsSavedRoute(row.client, savedId);
   newSmsClient(false);
+  if (added?.hasMatchingRoute) {
+    showSmsRouteAddNotice(added);
+    return;
+  }
   const addedSidResult = additionalSidInput
     ? (additionalSidsAdded.length
       ? ` · ${additionalSidsAdded.length} additional SID${additionalSidsAdded.length === 1 ? '' : 's'} added`
@@ -26058,18 +26112,43 @@ window.importSmsClientCsv = file => {
     header: true,
     skipEmptyLines: true,
     complete: res => {
-      let added = 0, updated = 0, rowNum = 1;
+      let added = 0, updated = 0, alreadyCovered = 0, rowNum = 1;
       const errors = [];
+      const vendorKey = value => JSON.stringify(smsSplitMulti(normalizeSmsVendors(value)).sort());
       (res.data || []).map(smsRowFromCsv).forEach(({ provided, row }) => {
         rowNum++;
         if (provided.size === 0) return;                       // blank line — ignore
         if (!row.client) { errors.push(`Row ${rowNum}: missing Client`); return; }
+        const updateEntry = index => {
+          const existingVendors = new Set(smsSplitMulti(normalizeSmsVendors(smsClients[index].vendor)));
+          if (smsSplitMulti(row.vendor).some(vendor => !existingVendors.has(vendor))) {
+            errors.push(`Row ${rowNum}: provide both Destination and Sender ID to add a route for a new vendor.`);
+            return;
+          }
+          smsApplyPartial(index, provided, row);
+          updated++;
+        };
 
         if (provided.has('destination') && provided.has('sender_id')) {
-          // Full identity — match (or create) that exact Client + Destination + Sender ID entry
-          const idx = smsClients.findIndex(r => smsRouteKey(r) === smsRouteKey(row));
-          if (idx >= 0) { smsApplyPartial(idx, provided, row); updated++; }
-          else { if (!row.date) row.date = todayStr(); smsClients.push(row); added++; }
+          const routeKey = smsRouteKey(row);
+          const vendors = vendorKey(row.vendor);
+          const hits = smsClients.flatMap((route, index) =>
+            smsRouteKey(route) === routeKey && (!row.vendor || vendorKey(route.vendor) === vendors) ? [index] : []
+          );
+          if (hits.length === 1) {
+            updateEntry(hits[0]);
+          } else if (hits.length > 1) {
+            errors.push(`Row ${rowNum}: multiple entries match this route. Specify the exact vendor list or edit the intended entry directly.`);
+          } else if (row.vendor) {
+            const result = planSmsRouteAdd(smsClients, { ...row, date: row.date || todayStr() });
+            smsClients.push(...result.entries);
+            added += result.entries.length;
+            if (!result.entries.length) alreadyCovered++;
+          } else {
+            if (!row.date) row.date = todayStr();
+            smsClients.push(row);
+            added++;
+          }
         } else if (provided.has('destination')) {
           // Destination but no Sender ID — match existing entries by Client + Destination
           const hits = [];
@@ -26077,9 +26156,9 @@ window.importSmsClientCsv = file => {
             if (String(r.client).trim().toLowerCase() === row.client.toLowerCase()
                 && String(r.destination).trim().toLowerCase() === row.destination.toLowerCase()) hits.push(i);
           });
-          if (hits.length === 1) { smsApplyPartial(hits[0], provided, row); updated++; }
+          if (hits.length === 1) updateEntry(hits[0]);
           else if (hits.length > 1) {
-            errors.push(`Row ${rowNum}: "${row.client}" / "${row.destination}" has ${hits.length} entries — add a Sender ID to specify which one`);
+            errors.push(`Row ${rowNum}: "${row.client}" / "${row.destination}" has ${hits.length} entries. Provide the Sender ID list and vendor to identify the route.`);
           } else { if (!row.date) row.date = todayStr(); smsClients.push(row); added++; }
         } else {
           // No Destination — match by Client only
@@ -26088,22 +26167,24 @@ window.importSmsClientCsv = file => {
             if (String(r.client).trim().toLowerCase() === row.client.toLowerCase()) hits.push(i);
           });
           if (hits.length === 1) {
-            smsApplyPartial(hits[0], provided, row);            // exactly one route — safe to update
-            updated++;
+            updateEntry(hits[0]);
           } else if (hits.length > 1) {
-            errors.push(`Row ${rowNum}: "${row.client}" has ${hits.length} destinations — add a Destination value to specify which one`);
+            errors.push(`Row ${rowNum}: "${row.client}" has ${hits.length} entries. Provide the destination and, if needed, the Sender ID list and vendor.`);
           } else {
             errors.push(`Row ${rowNum}: "${row.client}" is a new client — a Destination is required to add it`);
           }
         }
       });
-      saveSmsClients();
-      buildSmsVendorBox();
-      updateSmsDatalists();
-      renderSmsClients();
-
       if (added || updated) {
-        toast(`SMS CSV imported: ${added} added, ${updated} updated${errors.length ? `, ${errors.length} skipped` : ''}`, 'ok', 6000);
+        saveSmsClients();
+        buildSmsVendorBox();
+        updateSmsDatalists();
+        renderSmsClients();
+      }
+
+      if (added || updated || alreadyCovered) {
+        const coveredNote = alreadyCovered ? `, ${alreadyCovered} already covered` : '';
+        toast(`SMS CSV imported: ${added} added, ${updated} updated${coveredNote}${errors.length ? `, ${errors.length} skipped` : ''}`, 'ok', 6000);
       } else if (errors.length) {
         toast(`SMS CSV: nothing imported — ${errors.length} row(s) skipped`, 'err', 6000);
       } else {
