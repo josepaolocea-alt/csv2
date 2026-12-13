@@ -11950,6 +11950,8 @@ let latestSnap = null, todaySnaps = [], clientsMeta = {}, viewingIdx = null;
 let priorSnap = null; // most recent snapshot from any day before today
 let priorSnapLoaded = !fbOk; // false while the connected comparison baseline is still resolving
 let tritelSnaps = [];  // additional Tritel-only data, one entry per time slot ({ session_date, time_slot, data:[...] }); persists independently of the all-client snapshots
+let priorTritelSnap = null;
+let balanceSnapshotDate = '';
 let snapSource = 'all';  // 'all' | 'tritel' — which source the New Snapshot paste represents
 let lastProcessedSnap = null; // demo/offline fallback only; connected Firestore snapshots are authoritative
 let operatorName = localStorage.getItem('bm_operator') || '';
@@ -13272,8 +13274,8 @@ function shiftSlots(shift) {
 function shiftLabel(shift) {
   return shift === '24H' ? '24 Hours (All Day)' : String(shift || '');
 }
-function nextSlot() {
-  const n=new Date(), h=n.getHours(), m=n.getMinutes();
+function nextSlot(n = new Date()) {
+  const h=n.getHours(), m=n.getMinutes();
   return m<30 ? `${h.toString().padStart(2,'0')}:30` : `${((h+1)%24).toString().padStart(2,'0')}:00`;
 }
 function fmt12(hhmm) {
@@ -13301,25 +13303,24 @@ function todayStr() {
    than the wall clock so it survives reloads, and keeps you in sequence when catching up
    late. Before any snapshot exists today it falls back to the wall-clock next slot. Stays
    put on the last slot of the shift (nothing to advance to). */
-function computeDefaultSlot() {
-  const snap = (latestSnap && latestSnap.session_date === todayStr()) ? latestSnap
-             : (lastProcessedSnap && lastProcessedSnap.session_date === todayStr()) ? lastProcessedSnap
-             : null;
+function defaultBalanceSlot(now = new Date(), prior = null) {
+  const next = nextSlot(now);
+  if (next === '00:00') return '23:30'; // midnight belongs to the next date
+  // Follow a completed 11:30 PM round to midnight even if the operator posts late.
+  if (next === '00:30' || snapGapMinutes({ session_date:todayStr(), time_slot:'00:00' }, prior) === 30) return '00:00';
+  return next;
+}
+
+function computeDefaultSlot(now = new Date()) {
+  const slots = shiftSlots('24H'), date = todayStr();
+  const snap = latestReachedBalanceSnapshot([...todaySnaps, lastProcessedSnap], date, now);
   const last = snap && snap.time_slot;
   if (last) {
-    const slots = shiftSlots(S.shift), i = slots.indexOf(last);
-    if (i >= 0) {
-      // Hold on this slot until its Tritel counterpart is posted too, so both feeds land
-      // on the same slot before the box moves on. Manual override still wins (slotAutoTrack).
-      const tritelDone = tritelSnaps.some(t => t.time_slot === last);
-      const proposed = !tritelDone ? last : (i + 1 < slots.length) ? slots[i + 1] : last;
-      // Never sit the box on a slot the clock hasn't reached. A slot posted for
-      // the wrong day (see lastPostableSlotIndex) would otherwise be offered back
-      // and re-posted, deepening the block instead of clearing it.
-      if (shiftSlots('24H').indexOf(proposed) <= lastPostableSlotIndex()) return proposed;
-    }
+    const i = slots.indexOf(last);
+    const tritelDone = tritelSnaps.some(t => t.session_date === date && t.time_slot === last);
+    return slots[tritelDone ? Math.min(i + 1, lastPostableSlotIndex(now)) : i];
   }
-  return nextSlot();
+  return defaultBalanceSlot(now, priorSnap || lastProcessedSnap);
 }
 // When true the picker auto-follows computeDefaultSlot() (last sync + 1). A manual
 // pick from the dropdown turns it off so the operator's choice sticks; posting an
@@ -13327,11 +13328,39 @@ function computeDefaultSlot() {
 // the Tritel feed shares the same box and must leave it where it is.
 let slotAutoTrack = true;
 function populateSlots() {
-  const sel=document.getElementById('slot-sel'), slots=shiftSlots(S.shift);
+  const sel=document.getElementById('slot-sel'), slots=shiftSlots('24H');
   const chosen = slotAutoTrack
     ? computeDefaultSlot()
     : (slots.includes(sel.value) ? sel.value : computeDefaultSlot());
   sel.innerHTML=slots.map(s=>`<option value="${s}" ${s===chosen?'selected':''}>${fmt12(s)}</option>`).join('');
+}
+
+function latestReachedBalanceSnapshot(snaps, date, now) {
+  const slots = shiftSlots('24H');
+  const reached = lastPostableSlotIndex(now);
+  let latest = null;
+  for (const snap of snaps) {
+    if (snap?.session_date !== date) continue;
+    const index = slots.indexOf(snap.time_slot);
+    if (index >= 0 && index <= reached && (!latest || snap.time_slot >= latest.time_slot)) latest = snap;
+  }
+  return latest;
+}
+
+function balancePostingDateStillCurrent(date) {
+  syncBalanceSnapshotDay();
+  if (date === todayStr()) return true;
+  openSmsConfirm('The date changed at midnight. Check the snapshot slot and press Process again. Your paste is still in the box.',
+    'Got it', null, 'Snapshot Date Changed', null, 'notice');
+  return false;
+}
+
+function isBalanceSlotPostable(slot, now = new Date()) {
+  const index = shiftSlots('24H').indexOf(slot);
+  if (index >= 0 && index <= lastPostableSlotIndex(now) && !(index === 0 && nextSlot(now) === '00:00')) return true;
+  openSmsConfirm('Choose a slot for the current date that has arrived or is coming up next. Your paste is still in the box.',
+    'Got it', null, 'Snapshot Slot Unavailable', null, 'notice');
+  return false;
 }
 
 /* ════════════════════════════════════════════════
@@ -16696,7 +16725,7 @@ function snapshotDocId(sessionDate, timeSlot) {
 /* ════════════════════════════════════════════════
    PROCESS SNAPSHOT
 ════════════════════════════════════════════════ */
-let pendingSnapshotText = null, pendingSnapshotSlot = null;
+let pendingSnapshotText = null, pendingSnapshotSlot = null, pendingSnapshotDate = '';
 let bypassSourceGuard = false; // set true when the operator confirms the wrong-source warning
 
 /* Guess whether pasted rows belong to the All-Clients feed or the Tritel feed,
@@ -16795,6 +16824,8 @@ function parseTritelAmountOnly(text){
 
 window.processSnapshot = async() => {
   if(!canPostBalance()){ toast('Posting snapshots is restricted for this account.','err'); return; }
+  const date = balanceSnapshotDate || todayStr();
+  if (!balancePostingDateStillCurrent(date)) return;
   if(!requirePastedData('snap-ta', snapSource === 'tritel' ? 'Tritel snapshot data' : 'All Clients snapshot data')) {
     showPasteValidationAlert(`Paste ${snapSource === 'tritel' ? 'Tritel' : 'All Clients'} snapshot data before processing.`, 'snap-ta');
     return;
@@ -16817,6 +16848,7 @@ window.processSnapshot = async() => {
   bypassSourceGuard=false;
   if(snapSource==='tritel'){
     const tSlot=document.getElementById('slot-sel').value;
+    if (!isBalanceSlotPostable(tSlot)) return;
     // Refused before any dialog and before the textarea is touched, so the paste
     // survives and the operator can just pick the right slot.
     if(blockBackfilledSlot(tSlot, tritelSnaps.filter(t=>t.session_date===todayStr()), 'Tritel'))return;
@@ -16826,7 +16858,7 @@ window.processSnapshot = async() => {
     if(!tEx && fbOk){
       try{
         setLoading(true,'Checking slot…');
-        const td=await getDoc(doc(db,'tritel_snapshots',tritelDocId(todayStr(),tSlot)));
+        const td=await getDoc(doc(db,'tritel_snapshots',tritelDocId(date,tSlot)));
         if(td.exists()) tEx=td.data();
       }catch(e){ console.warn('tritel overwrite check:',e); }
       finally{ setLoading(false); }
@@ -16839,10 +16871,12 @@ window.processSnapshot = async() => {
       });
       if(!approved)return;
     }
+    if (!balancePostingDateStillCurrent(date)) return;
     await maybeConfirmGapThenProcess(rows, tSlot, 'tritel');
     return;
   }
   const timeSlot=document.getElementById('slot-sel').value;
+  if (!isBalanceSlotPostable(timeSlot)) return;
   if(blockBackfilledSlot(timeSlot, todaySnaps, 'All Clients'))return;
   let existing=todaySnaps.find(s=>s.time_slot===timeSlot);
   if(!existing && fbOk){
@@ -16850,14 +16884,16 @@ window.processSnapshot = async() => {
     // (it loads asynchronously), so look up the exact doc setDoc would overwrite.
     try {
       setLoading(true,'Checking slot…');
-      const d=await getDoc(doc(db,'snapshots',snapshotDocId(todayStr(),timeSlot)));
+      const d=await getDoc(doc(db,'snapshots',snapshotDocId(date,timeSlot)));
       if(d.exists()) existing=d.data();
     } catch(e){ console.warn('overwrite check:',e); }
     finally{ setLoading(false); }
   }
+  if (!balancePostingDateStillCurrent(date)) return;
   if(existing){
     pendingSnapshotText=document.getElementById('snap-ta').value;
     pendingSnapshotSlot=timeSlot;
+    pendingSnapshotDate=date;
     const txt=document.getElementById('overwrite-confirm-text');
     if(txt) txt.innerHTML=
       `<strong>The ${fmt12(timeSlot)} slot already has a snapshot today.</strong><br><br>`+
@@ -16874,8 +16910,9 @@ window.confirmOverwriteSnapshot = async() => {
   document.getElementById('overwrite-confirm-overlay')?.classList.remove('open');
   if(pendingSnapshotText===null) return;
   const rows=parseText(pendingSnapshotText), slot=pendingSnapshotSlot;
+  const date=pendingSnapshotDate;
   pendingSnapshotText=null; pendingSnapshotSlot=null;
-  if(rows?.length) await maybeConfirmGapThenProcess(rows, slot);
+  if(rows?.length && balancePostingDateStillCurrent(date)) await maybeConfirmGapThenProcess(rows, slot);
 };
 
 window.closeOverwriteConfirm = () => {
@@ -16890,7 +16927,7 @@ window.closeOverwriteConfirm = () => {
    usage accumulated over the whole gap. The operator can still post it. A
    normal consecutive slot (e.g. 10:00 → 10:30) never triggers this. Applies to
    both the All-Clients feed (kind 'all') and the Tritel feed (kind 'tritel'). */
-let pendingGapRows = null, pendingGapSlot = null, pendingGapKind = 'all';
+let pendingGapRows = null, pendingGapSlot = null, pendingGapKind = 'all', pendingGapDate = '';
 function fmtGap(mins) {
   if (!Number.isFinite(mins) || mins <= 0) return '0m';
   const h = Math.floor(mins / 60), m = mins % 60;
@@ -16956,15 +16993,27 @@ function blockBackfilledSlot(slot, snaps, label, now = new Date()) {
   return true;
 }
 // The snapshot a new post for the given feed will be diffed against.
-function gapPrevSnap(kind) { return kind === 'tritel' ? latestTritel() : (latestSnap || priorSnap); }
-function runGapProcess(kind, rows, timeSlot) {
-  return kind === 'tritel' ? processTritelSnapshot(rows, timeSlot) : doProcessSnapshot(rows, timeSlot);
+function previousBalancePostingSnapshot(snaps, prior, slot, date) {
+  return snaps.filter(snap => snap.session_date === date && snap.time_slot < slot)
+    .sort((a, b) => a.time_slot.localeCompare(b.time_slot)).at(-1) || (prior?.session_date < date ? prior : null);
+}
+function gapPrevSnap(kind, slot, date) {
+  return kind === 'tritel'
+    ? previousBalancePostingSnapshot(tritelSnaps, priorTritelSnap, slot, date)
+    : previousBalancePostingSnapshot(todaySnaps, priorSnap, slot, date);
+}
+function runGapProcess(kind, rows, timeSlot, date) {
+  return kind === 'tritel' ? processTritelSnapshot(rows, timeSlot, date) : doProcessSnapshot(rows, timeSlot, date);
 }
 async function maybeConfirmGapThenProcess(rows, timeSlot, kind = 'all') {
-  const prev = gapPrevSnap(kind);
-  const gap  = prev ? snapGapMinutes({ session_date: todayStr(), time_slot: timeSlot }, prev) : 0;
+  const date = todayStr();
+  if (kind === 'all' && !priorSnapLoaded && !gapPrevSnap(kind, timeSlot, date)) await loadPrevSnap();
+  if (kind === 'tritel' && !gapPrevSnap(kind, timeSlot, date)) await loadPriorTritelSnapshot(date);
+  if (!balancePostingDateStillCurrent(date)) return;
+  const prev = gapPrevSnap(kind, timeSlot, date);
+  const gap  = prev ? snapGapMinutes({ session_date: date, time_slot: timeSlot }, prev) : 0;
   if (isWideGap(gap)) {
-    pendingGapRows = rows; pendingGapSlot = timeSlot; pendingGapKind = kind;
+    pendingGapRows = rows; pendingGapSlot = timeSlot; pendingGapKind = kind; pendingGapDate = date;
     const isT = kind === 'tritel';
     const feedLine = isT
       ? `Because the gap exceeds 30 min, this Tritel reading's 30-min usage accumulated over the whole span, so the usage shown for it covers more than one interval. The Tritel row still posts and displays normally.`
@@ -16979,21 +17028,21 @@ async function maybeConfirmGapThenProcess(rows, timeSlot, kind = 'all') {
     document.getElementById('gap-confirm-overlay')?.classList.add('open');
     return;
   }
-  await runGapProcess(kind, rows, timeSlot);
+  await runGapProcess(kind, rows, timeSlot, date);
 }
 window.confirmGapPost = async () => {
   document.getElementById('gap-confirm-overlay')?.classList.remove('open');
   if (pendingGapRows === null) return;
-  const rows = pendingGapRows, slot = pendingGapSlot, kind = pendingGapKind;
+  const rows = pendingGapRows, slot = pendingGapSlot, kind = pendingGapKind, date = pendingGapDate;
   pendingGapRows = null; pendingGapSlot = null; pendingGapKind = 'all';
-  await runGapProcess(kind, rows, slot);
+  if (balancePostingDateStillCurrent(date)) await runGapProcess(kind, rows, slot, date);
 };
 window.closeGapConfirm = () => {
   document.getElementById('gap-confirm-overlay')?.classList.remove('open');
   pendingGapRows = null; pendingGapSlot = null; pendingGapKind = 'all';
 };
 
-async function doProcessSnapshot(inputRows, timeSlot){
+async function doProcessSnapshot(inputRows, timeSlot, date = todayStr()){
   // An All-Clients paste may include a bundled "Tritel" row — split it off here so
   // it never enters the all-client data: Tritel is saved to its own isolated feed
   // (excluded from every Total and from stats/alerts, shown below the Total).
@@ -17004,17 +17053,18 @@ async function doProcessSnapshot(inputRows, timeSlot){
   if(!rows.length){
     // Clear only once the Tritel post is actually accepted — a slot refused for
     // being out of order must leave the paste in the box.
-    if(inlineTritel.length){ await processTritelSnapshot(inlineTritel, timeSlot); }
+    if(inlineTritel.length){ await processTritelSnapshot(inlineTritel, timeSlot, date); }
     else toast('No client rows to process.','err');
     return;
   }
-  const prevSnap=latestSnap || priorSnap;    // the snapshot usage_30min is diffed against (may be a prior day)
+  const prevSnap=gapPrevSnap('all', timeSlot, date);
+  const bundledTritelPrevious = inlineTritel.length ? gapPrevSnap('tritel', timeSlot, date) : null;
   const prevMap={};
   if(prevSnap) prevSnap.data.forEach(r=>{prevMap[r.carrier_name]=r;});
   const data=rows.map(r=>({...r,...computeUsage(r,prevMap[r.carrier_name]||null)}));
   const now=new Date();
-  const gapMinutes=prevSnap ? snapGapMinutes({session_date:todayStr(), time_slot:timeSlot}, prevSnap) : 0;  // scheduled-slot gap vs the previous snapshot
-  const snap={timestamp:now,session_date:todayStr(),shift:S.shift,time_slot:timeSlot,gap_minutes:gapMinutes,data};
+  const gapMinutes=prevSnap ? snapGapMinutes({session_date:date, time_slot:timeSlot}, prevSnap) : 0;
+  const snap={timestamp:now,session_date:date,shift:shiftForTimeSlot(timeSlot),time_slot:timeSlot,gap_minutes:gapMinutes,data};
   // Update in-memory state immediately so UI reflects data regardless of Firestore outcome
   latestSnap=snap; lastProcessedSnap=snap; todaySnaps=normalizeTodaySnaps([...todaySnaps, snap]); viewingIdx=null;
   clientFilter='all'; clientManagerFilter='all'; clientPage=0; showInactive=true;
@@ -17068,7 +17118,7 @@ async function doProcessSnapshot(inputRows, timeSlot){
   // Bundled Tritel row(s) from this paste — save to the isolated Tritel feed for
   // the same slot (reuses the full Tritel pipeline: usage vs. prior Tritel, upsert,
   // local + Firestore persistence, render below the Total).
-  if(inlineTritel.length) await processTritelSnapshot(inlineTritel, timeSlot);
+  if(inlineTritel.length) await processTritelSnapshot(inlineTritel, timeSlot, date, bundledTritelPrevious);
 };
 
 /* ════════════════════════════════════════════════
@@ -17113,6 +17163,15 @@ function persistTritelLocal() {
   try { localStorage.setItem('bm_tritel_snaps', JSON.stringify(tritelSnaps)); } catch(e) {}
 }
 
+async function loadPriorTritelSnapshot(date) {
+  if (!fbOk || priorTritelSnap?.session_date < date) return;
+  try {
+    const q = query(collection(db,'tritel_snapshots'), where('session_date','<',date), orderBy('session_date','desc'), limit(50));
+    const result = await getDocs(q);
+    if (date === todayStr()) priorTritelSnap = priorSnapshotFromDocs(result.docs);
+  } catch (error) { console.warn('Previously posted Tritel snapshot:', error); }
+}
+
 function updateTritelStatus() {
   const el = document.getElementById('tritel-status');
   if (!el) return;
@@ -17135,27 +17194,32 @@ function loadTritelSnap() {
   updateTritelStatus();
 }
 
-async function processTritelSnapshot(rows, timeSlot) {
+async function processTritelSnapshot(rows, timeSlot, date = todayStr(), previous = null) {
   if (timeSlot == null) timeSlot = document.getElementById('slot-sel').value;
   // Backstop for the two inline routes below, where a Tritel row rides along in an
   // All-Clients paste: those never pass through processSnapshot's Tritel branch,
   // and the Tritel feed can be sitting on a later slot than All Clients.
-  if (blockBackfilledSlot(timeSlot, tritelSnaps.filter(t => t.session_date === todayStr()), 'Tritel')) return;
+  if (date === todayStr() && blockBackfilledSlot(timeSlot, tritelSnaps, 'Tritel')) return;
   rows = normalizeTritelRows(rows);   // collapse Tritel casing so it never splits into two rows
   // Compute 30-min usage against the most recent existing Tritel entry (same-carrier match).
-  const prev = latestTritel();
+  if (date === todayStr() && !gapPrevSnap('tritel', timeSlot, date)) await loadPriorTritelSnapshot(date);
+  // A bundled Tritel row keeps the date of the All Clients post even if its
+  // own write starts just after midnight.
+  const prev = gapPrevSnap('tritel', timeSlot, date) || previous;
   const prevMap = {};
   (prev?.data || []).forEach(r => { const k = isTritelRow(r) ? TRITEL_LABEL : r.carrier_name; if (k) prevMap[k] = r; });
   const data = rows.map(r => ({ ...r, ...computeUsage(r, prevMap[r.carrier_name] || null) }));
-  const snap = { session_date: todayStr(), time_slot: timeSlot, data, updated_at: new Date(), operator:operatorName||'', user_email:currentUserEmail||'' };
+  const snap = { session_date: date, time_slot: timeSlot, data, updated_at: new Date(), operator:operatorName||'', user_email:currentUserEmail||'' };
   // Upsert: replace any existing entry for this slot.
-  tritelSnaps = [...tritelSnaps.filter(t => t.time_slot !== timeSlot), snap];
-  persistTritelLocal();
-  document.getElementById('snap-ta').value = '';
-  updateTritelStatus();
-  slotAutoTrack = true; populateSlots();   // this slot now has both feeds → box steps to the next slot
-  refreshAll();
-  window.renderClients();
+  if (date === todayStr()) {
+    tritelSnaps = [...tritelSnaps.filter(t => t.time_slot !== timeSlot), snap];
+    persistTritelLocal();
+    document.getElementById('snap-ta').value = '';
+    updateTritelStatus();
+    slotAutoTrack = true; populateSlots();   // this slot now has both feeds → box steps to the next slot
+    refreshAll();
+    window.renderClients();
+  }
   if (fbOk) {
     setLoading(true, 'Saving Tritel data…');
     try {
@@ -19064,10 +19128,12 @@ let _priorSnapshotFirst = null;
 function subscribePriorSnapshot() {
   if (!fbOk || _priorSnapshotUnsubscribe) return;
   try {
+    const date = todayStr();
     _priorSnapshotFirst = new Promise(resolve => {
       let settled = false;
       const first = () => { if (!settled) { settled = true; resolve(); } };
       _priorSnapshotUnsubscribe = onSnapshot(priorSnapshotQuery(), snapshot => {
+        if (date !== todayStr()) { first(); return; }
         // This listener matters during multi-batch full wipes: older documents
         // may disappear after today's query has already become empty.
         priorSnap = priorSnapshotFromDocs(snapshot.docs);
@@ -19084,7 +19150,7 @@ function subscribePriorSnapshot() {
       }, error => {
         console.warn('prior snapshot onSnapshot:', error);
         // Never leave boot blocked on a failed listener.
-        priorSnapLoaded = true;
+        if (date === todayStr()) priorSnapLoaded = true;
         first();
       });
     });
@@ -21470,8 +21536,7 @@ function smsBalancePreviousContext() {
 function smsBalancePreviousSnapshot() { return smsBalancePreviousContext().snapshot; }
 /* Every snapshot that precedes `snap`, oldest first — the same window
    smsBalancePreviousContext picks its single previous out of, kept whole. The
-   slot filter mirrors the post path's own (including its blind spot for a night
-   shift crossing midnight) and drops `snap`'s own slot, so re-posting a slot
+   slot filter mirrors the post path and drops `snap`'s own slot, so re-posting a slot
    never compares it against the copy it is replacing.
    Slots are zero-padded 24-hour HH:MM, so a plain string compare gives the same
    chronological order as shiftSlots('24H').indexOf — and it keeps this callable
@@ -21636,19 +21701,25 @@ function smsBalancePriorSnapshotFromDocs(docs) {
 }
 async function loadSmsBalancePriorSnapshot() {
   if(!fbOk){smsBalancePriorLoaded=true;return smsBalancePriorSnap;}
+  const date = todayStr();
   try{
     const result=await getDocs(smsBalancePriorSnapshotQuery());
-    smsBalancePriorSnap=smsBalancePriorSnapshotFromDocs(result.docs);
-    smsBalancePriorLoaded=true;
+    if (date === todayStr()) {
+      smsBalancePriorSnap=smsBalancePriorSnapshotFromDocs(result.docs);
+      smsBalancePriorLoaded=true;
+    }
   }catch(error){console.warn('SMS balance prior snapshot:',error);}
   return smsBalancePriorSnap;
 }
 function subscribeSmsBalancePriorSnapshot() {
   if(!fbOk||smsBalancePriorUnsubscribe)return;
   try{
+    const date = todayStr();
     smsBalancePriorUnsubscribe=onSnapshot(smsBalancePriorSnapshotQuery(),snapshot=>{
+      if (date !== todayStr()) return;
       smsBalancePriorSnap=smsBalancePriorSnapshotFromDocs(snapshot.docs);
       smsBalancePriorLoaded=true;
+      populateSmsBalanceSlots();
       if(smsBalanceTodaySnaps.length)renderSmsBalanceModule();
     },error=>console.warn('SMS balance prior snapshot subscription:',error));
   }catch(error){console.warn('SMS balance prior snapshot subscribe:',error);}
@@ -21707,16 +21778,12 @@ async function persistSmsBalanceHistorySuppressed() {
    sequence when catching up late and survives a reload. Before anything is
    posted today it falls back to the wall-clock next slot, and it stays put on
    the last slot of the day (nothing to advance to). */
-function computeSmsBalanceDefaultSlot() {
-  const slots = shiftSlots('24H'), latest = smsBalanceTodaySnaps.at(-1)?.time_slot || '';
+function computeSmsBalanceDefaultSlot(now = new Date()) {
+  const slots = shiftSlots('24H');
+  const latest = latestReachedBalanceSnapshot(smsBalanceTodaySnaps, todayStr(), now)?.time_slot;
   const index = latest ? slots.indexOf(latest) : -1;
-  // The Firestore query behind this list is pinned to the date captured at page
-  // load, so a page left open past midnight still holds yesterday's snapshots and
-  // its last entry is 11:30 PM. Following that would park the box on 11:30 PM and
-  // stamp an evening slot onto the new date, which then blocks the whole morning.
-  // Fall back to the wall clock rather than propose a slot it hasn't reached.
-  const next = index >= 0 ? Math.min(index + 1, slots.length - 1) : -1;
-  return next >= 0 && next <= lastPostableSlotIndex() ? slots[next] : nextSlot();
+  return index >= 0 ? slots[Math.min(index + 1, lastPostableSlotIndex(now))]
+    : defaultBalanceSlot(now, smsBalancePriorSnap);
 }
 // When true the box auto-follows computeSmsBalanceDefaultSlot(). A hand-pick from
 // the dropdown turns it off so the operator's choice sticks; posting turns it back
@@ -22801,6 +22868,8 @@ window.smsBalanceMismatchKeep = () => {
 };
 window.processSmsBalanceSnapshot = async () => {
   if(!canPostBalance()){toast('Posting SMS balance snapshots is restricted for this account.','err');return;}
+  const date = balanceSnapshotDate || todayStr();
+  if (!balancePostingDateStillCurrent(date)) return;
   const resellerText=document.getElementById('sms-bal-reseller-ta')?.value||'';
   const wholesaleText=document.getElementById('sms-bal-wholesale-ta')?.value||'';
   const hasReseller=requirePastedData('sms-bal-reseller-ta','Reseller SMS balance data');
@@ -22820,7 +22889,8 @@ window.processSmsBalanceSnapshot = async () => {
   const reseller=parseSmsBalanceText(resellerText,'reseller');
   const wholesale=parseSmsBalanceText(wholesaleText,'wholesale');
   if(!reseller.length||!wholesale.length){toast(`Could not parse both reports — Reseller ${reseller.length} row(s), Wholesale ${wholesale.length} row(s).`,'err',7000);return;}
-  const slot=document.getElementById('sms-bal-slot')?.value||nextSlot();
+  const slot=document.getElementById('sms-bal-slot')?.value||computeSmsBalanceDefaultSlot();
+  if (!isBalanceSlotPostable(slot)) return;
   // Refused before the overwrite lookup, so a blocked slot costs no read and both
   // pasted reports stay in their boxes.
   if(blockBackfilledSlot(slot, smsBalanceTodaySnaps, 'SMS Balance'))return;
@@ -22828,14 +22898,14 @@ window.processSmsBalanceSnapshot = async () => {
   if(!existing&&fbOk){
     try{
       setLoading(true,'Checking SMS snapshot slot…');
-      const saved=await getDoc(doc(db,'sms_balance_snapshots',smsBalanceSnapshotId(todayStr(),slot)));
+      const saved=await getDoc(doc(db,'sms_balance_snapshots',smsBalanceSnapshotId(date,slot)));
       if(saved.exists())existing={id:saved.id,...saved.data()};
     }catch(error){console.warn('SMS balance overwrite check:',error);}
     finally{setLoading(false);}
   }
   if(existing&&!await confirmSmsBalanceAction({title:'Overwrite SMS Balance Snapshot',label:'Overwrite Snapshot',html:`The <strong>${esc(fmt12(slot))}</strong> SMS Balance snapshot already exists today.<br><br>Overwrite the Reseller and Wholesale rows stored for this slot?`}))return;
-  const slotIndex=shiftSlots('24H').indexOf(slot);
-  const previousToday=smsBalanceTodaySnaps.filter(s=>s.time_slot!==slot&&shiftSlots('24H').indexOf(s.time_slot)<slotIndex).at(-1)||null;
+  if (!balancePostingDateStillCurrent(date)) return;
+  const previousToday=previousBalancePostingSnapshot(smsBalanceTodaySnaps, null, slot, date);
   // An earlier slot today means the wipe the seed latch describes is over. The
   // latch is browser-local, so without this a machine that deleted snapshots
   // hours ago posts this slot as a fresh baseline: no usage baseline, no Critical
@@ -22845,16 +22915,17 @@ window.processSmsBalanceSnapshot = async () => {
   // snapshot from the most recent prior day. This prevents clients that stayed
   // Critical or without thresholds overnight from being announced as new again.
   if(!smsBalanceSeedAfterClear&&!previousToday&&!smsBalancePriorLoaded)await loadSmsBalancePriorSnapshot();
-  const previous=smsBalanceSeedAfterClear?null:(previousToday||smsBalancePriorSnap);
-  const gapMinutes=previous?snapGapMinutes({session_date:todayStr(),time_slot:slot},previous):0;
+  const previous=smsBalanceSeedAfterClear?null:(previousToday||(smsBalancePriorSnap?.session_date < date ? smsBalancePriorSnap : null));
+  const gapMinutes=previous?snapGapMinutes({session_date:date,time_slot:slot},previous):0;
   if(smsBalanceWideGap(gapMinutes)&&!await confirmSmsBalanceAction({
     title:'Non-Consecutive SMS Snapshot',label:'Post Snapshot',
     html:`The previous SMS Balance snapshot was <strong>${esc(fmtGap(gapMinutes))}</strong> earlier, not 30 minutes.<br><br>The calculated usage will cover the complete gap and should not be interpreted as a single 30-minute interval. Continue posting?`
   }))return;
+  if (!balancePostingDateStillCurrent(date)) return;
   const data=computeSmsBalanceUsage([...reseller,...wholesale],previous);
   const split=source=>data.filter(row=>row.source===source);
   const now=new Date();
-  const snap={id:smsBalanceSnapshotId(todayStr(),slot),timestamp:now,session_date:todayStr(),time_slot:slot,gap_minutes:gapMinutes,operator:operatorName||'',user_email:currentUserEmail||'',reseller:split('reseller'),wholesale:split('wholesale'),data};
+  const snap={id:smsBalanceSnapshotId(date,slot),timestamp:now,session_date:date,time_slot:slot,gap_minutes:gapMinutes,operator:operatorName||'',user_email:currentUserEmail||'',reseller:split('reseller'),wholesale:split('wholesale'),data};
   const postedKey=`${snap.session_date}|${snap.time_slot}`;
   // Re-posting the slot a fresh baseline is pinned to keeps it the baseline, but
   // only while nothing precedes it — the same reality check the read paths apply.
@@ -23289,13 +23360,13 @@ window.exportSmsBalanceCriticalSummaryCsv = async () => {
     toast(`Downloaded SMS critical summary CSV — ${rows.length} event(s)`,'ok');
   }catch(e){toast('SMS summary CSV export failed: '+(e.message||e),'err',7000);}finally{setLoading(false);}
 };
-function subscribeSmsBalanceData() {
-  if(!fbOk||smsBalanceSubscriptionsStarted)return;
-  smsBalanceSubscriptionsStarted=true;
-  subscribeSmsBalancePriorSnapshot();
+let smsBalanceTodayUnsubscribe = null;
+function subscribeSmsBalanceToday() {
   try {
-    const q=query(collection(db,'sms_balance_snapshots'),where('session_date','==',todayStr()));
-    onSnapshot(q,s=>{
+    const date = todayStr();
+    const q=query(collection(db,'sms_balance_snapshots'),where('session_date','==',date));
+    smsBalanceTodayUnsubscribe = onSnapshot(q,{includeMetadataChanges:true},s=>{
+      if (date !== todayStr()) return;
       // Firestore is authoritative while connected. In particular, an empty
       // result after an intentional deletion must clear the browser cache;
       // cached rows must never be uploaded again merely because the query is empty.
@@ -23307,6 +23378,12 @@ function subscribeSmsBalanceData() {
       smsBalanceLatest=smsBalanceTodaySnaps.at(-1)||null;saveSmsBalanceLocal();renderSmsBalanceModule();
     },e=>console.warn('SMS balance snapshots:',e));
   } catch(e){console.warn(e);}
+}
+function subscribeSmsBalanceData() {
+  if(!fbOk||smsBalanceSubscriptionsStarted)return;
+  smsBalanceSubscriptionsStarted=true;
+  subscribeSmsBalancePriorSnapshot();
+  subscribeSmsBalanceToday();
   try {
     onSnapshot(collection(db,'sms_balance_clients'),async s=>{
       // Guard first: an offline empty must not clear the meta, and must not fire the
@@ -31377,6 +31454,106 @@ function initImportantNotifications() {
   refreshImportantNotifications();
 }
 
+let voipTodayUnsubscribe = null;
+let tritelTodayUnsubscribe = null;
+function subscribeVoipBalanceToday() {
+  const date = todayStr();
+  if (!voipTodayUnsubscribe) try {
+    const q=query(collection(db,'snapshots'),where('session_date','==',date));
+    voipTodayUnsubscribe = onSnapshot(q,{includeMetadataChanges:true},async snap=>{
+      if (date !== todayStr() || (snap.metadata?.fromCache && !snap.docs.length)) return;
+      todaySnaps=normalizeTodaySnaps(snap.docs.map(d=>({id:d.id,...d.data(),timestamp:d.data().timestamp?.toDate()})));
+      if(todaySnaps.length) {
+        latestSnap=todaySnaps.at(-1);
+        if(viewingIdx!==null&&!todaySnaps[viewingIdx]) viewingIdx=null;
+      } else {
+        // A server-confirmed empty day clears the cache, including after a remote wipe.
+        latestSnap=null;
+        lastProcessedSnap=null;
+        viewingIdx=null;
+        try { localStorage.removeItem('bm_last_processed_snap'); } catch(e) {}
+        try { localStorage.removeItem('bm_last_snap_meta'); } catch(e) {}
+        document.getElementById('view-banner')?.classList.remove('visible');
+        await loadPrevSnap();
+      }
+      if (date !== todayStr()) return;
+      refreshLocalUsageBaseline();
+      refreshAll();
+      populateSlots();
+    }, error => console.warn('VOIP snapshots:', error));
+  } catch (error) { console.warn('VOIP snapshot subscription:', error); }
+
+  // Tritel data lives in its own collection and keeps its own posting order.
+  if (!tritelTodayUnsubscribe) try {
+    const tq=query(collection(db,'tritel_snapshots'),where('session_date','==',date));
+    tritelTodayUnsubscribe = onSnapshot(tq,{includeMetadataChanges:true},snap=>{
+      if (date !== todayStr() || (snap.metadata?.fromCache && !snap.docs.length)) return;
+      tritelSnaps=snap.docs.map(d=>({id:d.id,...d.data(),updated_at:d.data().updated_at?.toDate?.()||new Date()}))
+        .filter(t=>t.time_slot)
+        .map(t=>({...t, data: normalizeTritelRows(t.data)}));
+      persistTritelLocal();
+      updateTritelStatus();
+      refreshAll();
+      populateSlots();
+      if(document.getElementById('view-all-clients')?.classList.contains('active')) window.renderClients();
+    }, error => console.warn('Tritel snapshots:', error));
+  } catch (error) { console.warn('Tritel snapshot subscription:', error); }
+}
+
+// Rebind date-scoped listeners while the tab stays open through midnight.
+function syncBalanceSnapshotDay() {
+  const date = todayStr();
+  if (balanceSnapshotDate === date) return;
+  const previousDate = balanceSnapshotDate;
+  balanceSnapshotDate = date;
+  if (!previousDate) return;
+
+  const endOfDay = new Date(previousDate + 'T23:59:59');
+  priorSnap = latestReachedBalanceSnapshot([...todaySnaps, lastProcessedSnap, priorSnap], previousDate, endOfDay) || priorSnap;
+  priorTritelSnap = latestReachedBalanceSnapshot(tritelSnaps, previousDate, endOfDay) || priorTritelSnap;
+  smsBalancePriorSnap = latestReachedBalanceSnapshot(smsBalanceTodaySnaps, previousDate, endOfDay) || smsBalancePriorSnap;
+  todaySnaps = [];
+  tritelSnaps = [];
+  smsBalanceTodaySnaps = [];
+  latestSnap = null;
+  lastProcessedSnap = null;
+  smsBalanceLatest = null;
+  viewingIdx = null;
+  slotAutoTrack = true;
+  smsBalanceSlotAutoTrack = true;
+  priorSnapLoaded = !!priorSnap || !fbOk;
+  smsBalancePriorLoaded = !!smsBalancePriorSnap || !fbOk;
+  document.getElementById('view-banner')?.classList.remove('visible');
+
+  if (fbOk) {
+    voipTodayUnsubscribe?.();
+    tritelTodayUnsubscribe?.();
+    _priorSnapshotUnsubscribe?.();
+    smsBalanceTodayUnsubscribe?.();
+    smsBalancePriorUnsubscribe?.();
+    voipTodayUnsubscribe = null;
+    tritelTodayUnsubscribe = null;
+    _priorSnapshotUnsubscribe = null;
+    smsBalancePriorUnsubscribe = null;
+    subscribePriorSnapshot();
+    subscribeVoipBalanceToday();
+    if (smsBalanceSubscriptionsStarted) {
+      subscribeSmsBalancePriorSnapshot();
+      subscribeSmsBalanceToday();
+    }
+  }
+  updateTritelStatus();
+  refreshAll();
+  populateSlots();
+  renderSmsBalanceModule();
+}
+
+function refreshBalanceSlotPickers() {
+  syncBalanceSnapshotDay();
+  populateSlots();
+  populateSmsBalanceSlots();
+}
+
 /* ════════════════════════════════════════════════
    INIT
 ════════════════════════════════════════════════ */
@@ -31384,75 +31561,34 @@ async function init(){
   loadSettings();
   initImportantNotifications();
   await loadVoipReminderSettings();
+  syncBalanceSnapshotDay();
   loadSpamCfg(); loadLastProcessedSnap(); loadTritelSnap(); populateSlots(); initSmsModule(); applySummaryCollapseState(); updateBalanceStatusBar(); window.renderWizard(); window.renderClients();
   // A hand-pick of the time box stops it from auto-following "last sync + 1"; the next post re-enables tracking.
   document.getElementById('slot-sel')?.addEventListener('change', () => { slotAutoTrack = false; });
   // operator identity
   if (operatorName) document.getElementById('sb-opname').textContent = operatorName;
   else showOperatorDialog();
-  // Silently request notification permission on first load
   if ('Notification' in window && Notification.permission === 'default') {
     Notification.requestPermission();
   }
   setLoading(true,'Connecting to Firestore…');
   await Promise.all([loadPrevSnap(), subscribeClients()]);
-  cleanupOldSnapshots(); // runs in background, no await needed
-  cleanupCsvImports();   // runs in background, no await needed
-  ensureSpamHistory();   // load usage baselines in background so spam alerts work off any view
+  syncBalanceSnapshotDay();
+  cleanupOldSnapshots();
+  cleanupCsvImports();
+  ensureSpamHistory();
   setLoading(false);
   refreshAll();
-  populateSlots();   // now that today's snapshots are loaded, re-anchor the box to "last sync + 1"
-  if(fbOk){
-    try{
-      const q=query(collection(db,'snapshots'),where('session_date','==',todayStr()));
-      onSnapshot(q,async snap=>{
-        todaySnaps=normalizeTodaySnaps(snap.docs.map(d=>({id:d.id,...d.data(),timestamp:d.data().timestamp?.toDate()})));
-        if(todaySnaps.length) {
-          const loadedLatest=todaySnaps[todaySnaps.length-1];
-          latestSnap=loadedLatest;
-          if(viewingIdx!==null&&!todaySnaps[viewingIdx]) viewingIdx=null;
-        } else if(!todaySnaps.length) {
-          // Firestore is authoritative while connected. An empty query is a
-          // real empty state (including a wipe performed by another account),
-          // not a reason to revive this browser's last locally processed rows.
-          latestSnap=null;
-          lastProcessedSnap=null;
-          viewingIdx=null;
-          try { localStorage.removeItem('bm_last_processed_snap'); } catch(e) {}
-          try { localStorage.removeItem('bm_last_snap_meta'); } catch(e) {}
-          document.getElementById('view-banner')?.classList.remove('visible');
-          await loadPrevSnap();
-        }
-        // Derive the newest baseline samples from the snapshots themselves. This
-        // is what keeps a non-posting operator's spam baseline current now that
-        // usage_profiles is no longer broadcast.
-        refreshLocalUsageBaseline();
-        refreshAll();
-        populateSlots();   // re-anchor the time box as snapshots load / sync across operators
-      });
-    }catch(e){console.warn('onSnapshot:',e);}
-    subscribePriorSnapshot();
-    // Tritel data lives in its own collection so it survives snapshot wipes and syncs across operators.
-    try{
-      const tq=query(collection(db,'tritel_snapshots'),where('session_date','==',todayStr()));
-      onSnapshot(tq, snap=>{
-        tritelSnaps=snap.docs.map(d=>({id:d.id,...d.data(),updated_at:d.data().updated_at?.toDate?.()||new Date()}))
-          .filter(t=>t.time_slot) // ignore any legacy docs without a slot
-          .map(t=>({...t, data: normalizeTritelRows(t.data)})); // collapse Tritel casing so it never shows twice
-        // Mirror the authoritative remote result into the local fallback too.
-        // This prevents a deleted Tritel snapshot flashing back after reload.
-        persistTritelLocal();
-        updateTritelStatus();
-        refreshAll();
-        populateSlots();   // a Tritel slot arriving (incl. cross-operator) can release the box to the next slot
-        if(document.getElementById('view-all-clients')?.classList.contains('active')) window.renderClients();
-      });
-    }catch(e){console.warn('tritel onSnapshot:',e);}
-  } else {
+  populateSlots();
+  if (fbOk) subscribeVoipBalanceToday();
+  else {
     toast('Firebase not configured — demo mode. Fill in firebaseConfig to connect.','',8000);
     setSbStatus('Demo mode — Firebase not configured');
   }
-  setInterval(populateSlots, 60000);
+  setInterval(refreshBalanceSlotPickers, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshBalanceSlotPickers();
+  });
   setInterval(() => { checkSlotReminder(); updateReminderPreview(); }, 30000); // balance-check reminder, offset after each slot
   checkSlotReminder(); updateReminderPreview();
   startHeartbeatCoordinator();
