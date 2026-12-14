@@ -4860,6 +4860,7 @@
       box-shadow: var(--neu-inset-sm);
     }
     .fbar, .clients-toolbar { margin-bottom: 14px; }
+    .daily-log-month-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 7px; }
     .snap-action-row { margin-top: 0 !important; }
     #sms-bulk-panel .bulk-actions { margin-top: 14px; }
     .daily-import-strip { gap: 12px; margin: 14px; padding: 14px; }
@@ -10677,7 +10678,15 @@
           </div>
 
           <div class="st-daily-panel" id="st-daily-panel-logs" role="tabpanel" aria-labelledby="st-daily-tab-logs" style="display:none">
-            <div class="fbar"><span class="sms-muted">Persistent audit trail of Daily Traffic imports, including the authenticated posting user. Deleting here removes log entries only — to remove a date's data, use Settings → Danger Zone.</span><button class="tbtn" onclick="refreshStatsDailyLogs()">Refresh</button><button class="tbtn" id="stats-daily-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('daily-traffic','Daily Traffic')">Delete All Logs</button></div>
+            <div class="fbar">
+              <span class="sms-muted">Import history for Daily Traffic. Log deletion preserves saved reports.</span>
+              <button type="button" class="tbtn" onclick="refreshStatsDailyLogs()">Refresh</button>
+              <div class="daily-log-month-actions" role="group" aria-label="Delete Daily Traffic logs by traffic month">
+                <input id="stats-daily-logs-month" class="win-inp" type="month" data-premium-date aria-label="Daily Traffic log month" style="width:150px" disabled>
+                <button type="button" class="tbtn" id="stats-daily-logs-delete-month-btn" style="color:var(--red)" onclick="openDeleteLogsForMonthConfirm('daily-traffic')" disabled>Delete Month Logs</button>
+              </div>
+              <button type="button" class="tbtn" id="stats-daily-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('daily-traffic','Daily Traffic')">Delete All Logs</button>
+            </div>
             <div class="tab-content" style="flex:1;display:flex;flex-direction:column;min-height:0;padding:4px">
               <div class="lv-wrap"><table><thead><tr><th>Traffic Date</th><th>Posted At</th><th>Posted By</th><th style="text-align:right">Rows</th><th>Actions</th></tr></thead><tbody id="stats-daily-logs-tbody"></tbody></table></div>
             </div>
@@ -10874,7 +10883,14 @@
               </div>
 
               <div class="st-daily-panel" id="vos-daily-panel-logs" role="tabpanel" aria-labelledby="vos-daily-tab-logs" style="display:none">
-                <div class="fbar"><span class="sms-muted">Persistent audit trail of VOS Daily Traffic imports, including the authenticated processing user. Deleting here removes log entries only — to remove a date's data, use Settings → Danger Zone.</span><button type="button" class="tbtn" id="vos-daily-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('vos-daily-traffic','VOS Daily Traffic')">Delete All Logs</button></div>
+                <div class="fbar">
+                  <span class="sms-muted">Import history for VOS Daily Traffic. Log deletion preserves saved reports.</span>
+                  <div class="daily-log-month-actions" role="group" aria-label="Delete VOS Daily Traffic logs by traffic month">
+                    <input id="vos-daily-logs-month" class="win-inp" type="month" data-premium-date aria-label="VOS Daily Traffic log month" style="width:150px" disabled>
+                    <button type="button" class="tbtn" id="vos-daily-logs-delete-month-btn" style="color:var(--red)" onclick="openDeleteLogsForMonthConfirm('vos-daily-traffic')" disabled>Delete Month Logs</button>
+                  </div>
+                  <button type="button" class="tbtn" id="vos-daily-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('vos-daily-traffic','VOS Daily Traffic')">Delete All Logs</button>
+                </div>
                 <div class="tab-content" style="flex:1;display:flex;flex-direction:column;min-height:0;padding:4px"><div class="lv-wrap"><table><thead><tr><th>Traffic Date</th><th>Processed At</th><th>Processed By</th><th>Filename</th><th class="num">Rows</th><th>Actions</th></tr></thead><tbody id="vos-daily-logs-tbody"></tbody></table></div></div>
                 <div class="sms-muted" id="vos-daily-logs-count">No VOS Daily Traffic logs yet.</div>
               </div>
@@ -11524,15 +11540,15 @@
 
 <!-- Delete Logs Dialog -->
 <div id="logs-confirm-overlay">
-  <div id="logs-confirm-box">
-    <div class="dlg-tb"><span>Delete Snapshot Logs</span></div>
+  <div id="logs-confirm-box" role="dialog" aria-modal="true" aria-labelledby="logs-confirm-title" aria-describedby="logs-confirm-text">
+    <div class="dlg-tb"><span id="logs-confirm-title">Delete Snapshot Logs</span></div>
     <div class="dlg-body">
       <div class="dlg-ico">!</div>
       <div class="dlg-text" id="logs-confirm-text"></div>
     </div>
     <div style="display:flex;justify-content:flex-end;gap:4px;padding:0 12px 12px">
       <button class="tbtn danger" style="min-width:90px" onclick="confirmDeleteLogs()">Delete</button>
-      <button class="tbtn" style="min-width:72px" onclick="closeLogsConfirm()">Cancel</button>
+      <button class="tbtn" id="logs-confirm-cancel" style="min-width:72px" onclick="closeLogsConfirm()">Cancel</button>
     </div>
   </div>
 </div>
@@ -17687,7 +17703,7 @@ function announceFavoriteUser() {
 }
 let logsData = [];               // all snapshot_logs docs, newest first
 let logsSelected = new Set();    // log ids ticked for multi-delete
-let pendingLogDelete = null;     // { mode:'one'|'selected'|'all', id? }
+let pendingLogDelete = null;
 function isAdmin(){ return !!currentUserEmail && ADMIN_EMAILS.includes(currentUserEmail.toLowerCase()); }
 
 // ── Dynamic roles ─────────────────────────────────────────────────────────
@@ -17868,6 +17884,14 @@ function applyModuleAccess(){
   // Clearing an audit trail is admin-only too, even though it destroys no data.
   disable('stats-daily-logs-wipe-btn', !admin);
   disable('vos-daily-logs-wipe-btn', !admin);
+  for (const prefix of DAILY_LOG_MONTH_PREFIX.values()) {
+    const input = document.getElementById(prefix + '-month');
+    if (input) {
+      input.disabled = !admin;
+      syncPremiumDate(input);
+    }
+    disable(prefix + '-delete-month-btn', !admin);
+  }
   disable('stats-logs-wipe-btn', !admin);
   disable('vos-stats-logs-wipe-btn', !admin);
   // SMS Balance Logs is the one audit tab whose ROW action deletes a snapshot,
@@ -18042,6 +18066,10 @@ function logLateness(log){
 const SNAPSHOT_LOG_MODULE_LABELS = {
   voip:'VOIP', tritel:'Tritel', 'sms-balance':'SMS Balance', stats:'Stats', 'vos-stats':'VOS Stats', 'vos-daily-traffic':'VOS Daily Traffic', 'daily-traffic':'Daily Traffic'
 };
+const DAILY_LOG_MONTH_PREFIX = new Map([
+  ['daily-traffic', 'stats-daily-logs'],
+  ['vos-daily-traffic', 'vos-daily-logs']
+]);
 /* What the Balance Monitor Logs tab covers: this module's own two feeds and
    nothing else. All Clients posts as 'voip', the extra Tritel row as 'tritel'.
    Every other module has its own Logs tab, so its records belong there — this
@@ -18351,8 +18379,10 @@ window.openDeleteAllLogsConfirm = () => {
   document.getElementById('logs-confirm-overlay').classList.add('open');
 };
 window.closeLogsConfirm = () => {
+  const monthPrefix = pendingLogDelete?.mode === 'month' && DAILY_LOG_MONTH_PREFIX.get(pendingLogDelete.module);
   document.getElementById('logs-confirm-overlay').classList.remove('open');
   pendingLogDelete = null;
+  if (monthPrefix) document.getElementById(monthPrefix + '-delete-month-btn')?.focus();
 };
 /* Per-row and per-module log deletes for the Daily Traffic and VOS Daily
    Traffic audit tables. These remove the log RECORD only. The traffic data for
@@ -18399,16 +18429,44 @@ window.openDeleteModuleLogsConfirm = (module, label) => {
     `<span style="color:var(--red)">This cannot be undone.</span>`;
   document.getElementById('logs-confirm-overlay').classList.add('open');
 };
+window.openDeleteLogsForMonthConfirm = module => {
+  const prefix = DAILY_LOG_MONTH_PREFIX.get(module);
+  if (!isAdmin() || !prefix) return;
+  const input = document.getElementById(prefix + '-month');
+  const month = input?.value || '';
+  const bounds = statsDailyMonthBounds(month);
+  if (!bounds) {
+    toast('Select a traffic month and year first.', 'err');
+    const trigger = input?._premiumDateWrapper?.querySelector('.premium-date-trigger');
+    (trigger || input)?.focus();
+    return;
+  }
+  const monthLabel = new Date(bounds.start + 'T00:00:00Z').toLocaleDateString('en-US', {
+    month:'long', year:'numeric', timeZone:'UTC'
+  });
+  pendingLogDelete = { mode:'month', module, month, monthLabel };
+  document.getElementById('logs-confirm-text').innerHTML =
+    '<strong>Delete ' + esc(SNAPSHOT_LOG_MODULE_LABELS[module]) + ' logs for ' + esc(monthLabel) + '?</strong><br><br>' +
+    'This permanently removes all log entries whose Traffic Date falls in the selected month. Saved traffic reports and logs from other months are kept.';
+  document.getElementById('logs-confirm-overlay').classList.add('open');
+  document.getElementById('logs-confirm-cancel')?.focus();
+};
 window.confirmDeleteLogs = async () => {
   if (!pendingLogDelete || !isAdmin()){ window.closeLogsConfirm(); return; }
   const mode = pendingLogDelete.mode;
   const scopeModule = pendingLogDelete.module || '';
   const scopeDate = pendingLogDelete.sessionDate || '';
+  const monthBounds = mode === 'month' ? statsDailyMonthBounds(pendingLogDelete.month) : null;
+  const scopeLabel = mode === 'month' ? SNAPSHOT_LOG_MODULE_LABELS[scopeModule] + ' · ' + pendingLogDelete.monthLabel : '';
+  if (mode === 'month' && (!DAILY_LOG_MONTH_PREFIX.has(scopeModule) || !monthBounds)) {
+    window.closeLogsConfirm();
+    return;
+  }
   let ids = [];
   if (mode === 'one')           ids = [pendingLogDelete.id];
   else if (mode === 'selected') ids = [...logsSelected];
-  document.getElementById('logs-confirm-overlay').classList.remove('open');
-  pendingLogDelete = null;
+  window.closeLogsConfirm();
+  const deletedIds = new Set();
   setLoading(true, 'Deleting logs…');
   try {
     // The live Logs view intentionally keeps only the latest records. Fetch from
@@ -18428,38 +18486,56 @@ window.confirmDeleteLogs = async () => {
         .map(entry => ({ id:entry.id, ...entry.data() }))
         .filter(log => inScope(log) && (mode !== 'date' || String(log.session_date || '') === scopeDate))
         .map(log => log.id);
-    } else if (mode === 'module' || mode === 'date') {
+    } else if (mode === 'module' || mode === 'date' || mode === 'month') {
       // Same reason as above, narrowed to one module so Daily Traffic and VOS
       // can clear their own audit trail without touching anyone else's. Every
       // module reaching this branch arrived with the `module` field, so the
       // equality query sees all of its records. The date is filtered in JS
       // rather than as a second equality clause so this needs no composite
       // index, matching how deleteStatsDailyReport does it.
+      if (mode === 'month' && !fbOk) throw new Error('Connect to Firebase to clear logs for this month.');
       const scoped = await getDocs(query(collection(db, 'snapshot_logs'), where('module', '==', scopeModule)));
+      if (mode === 'month' && scoped.metadata?.fromCache) throw new Error('Connect to Firebase to clear all logs for this month.');
       ids = scoped.docs
-        .filter(entry => mode === 'module' || String(entry.data()?.session_date || '') === scopeDate)
+        .filter(entry => {
+          const log = entry.data();
+          if (log?.module !== scopeModule) return false;
+          if (mode === 'module') return true;
+          const date = String(log.session_date || '');
+          if (mode === 'date') return date === scopeDate;
+          return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monthBounds.start && date < monthBounds.end;
+        })
         .map(entry => entry.id);
     }
     // Now that a Logs tab lists only real records, an empty result means the
     // trail for that scope is genuinely already clear.
-    if (!ids.length) { toast(scopeModule ? 'No log records to delete.' : 'No logs to delete.', 'err'); return; }
-    let batch = writeBatch(db), count = 0;
-    for (const id of ids){
-      batch.delete(doc(db,'snapshot_logs',id));
-      if (++count >= 400){ await batch.commit(); batch = writeBatch(db); count = 0; }
+    if (!ids.length) {
+      if (scopeLabel) toast('No log entries found for ' + scopeLabel + '.');
+      else toast(scopeModule ? 'No log records to delete.' : 'No logs to delete.', 'err');
+      return;
     }
-    if (count > 0) await batch.commit();
-    const deletedIds = new Set(ids);
-    ids.forEach(id => logsSelected.delete(id));
-    // The live listener normally repaints the Logs tabs, but it carries only
-    // the newest SNAPSHOT_LOG_LIVE_LIMIT records and a tab can be open with no
-    // listener attached at all. Drop what was just deleted from the cached rows
-    // and repaint, so a Logs table can never keep showing a deleted record.
-    dropCachedLogs(log => deletedIds.has(log.id));
-    renderActiveSnapshotLogViews();
-    toast(`✓ Deleted ${ids.length} log entr${ids.length===1?'y':'ies'}`, 'ok');
-  } catch(e){ toast('Delete failed: ' + e.message, 'err', 6000); }
-  finally { setLoading(false); }
+    for (let offset = 0; offset < ids.length; offset += 400) {
+      const batchIds = ids.slice(offset, offset + 400);
+      const batch = writeBatch(db);
+      batchIds.forEach(id => batch.delete(doc(db,'snapshot_logs',id)));
+      await batch.commit();
+      batchIds.forEach(id => deletedIds.add(id));
+    }
+    const countLabel = deletedIds.size === 1 ? ' log entry' : ' log entries';
+    toast('Deleted ' + deletedIds.size + countLabel + (scopeLabel ? ' for ' + scopeLabel : ''), 'ok');
+  } catch(e) {
+    const detail = deletedIds.size
+      ? 'Deleted ' + deletedIds.size + ' of ' + ids.length + ' logs before the operation stopped. '
+      : 'Delete failed. ';
+    toast(detail + e.message, 'err', 6000);
+  } finally {
+    setLoading(false);
+    if (deletedIds.size) {
+      deletedIds.forEach(id => logsSelected.delete(id));
+      dropCachedLogs(log => deletedIds.has(log.id));
+      renderActiveSnapshotLogViews();
+    }
+  }
 };
 
 window.openResetConfirm  = () => document.getElementById('confirm-overlay').classList.add('open');
