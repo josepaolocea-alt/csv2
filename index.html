@@ -2804,6 +2804,13 @@
     .settings-danger .danger-btns .tbtn {
       flex: 0 0 auto; min-width: 190px; justify-content: center; white-space: nowrap;
     }
+    button.tbtn[data-count-collection],
+    .settings-danger .danger-btns .tbtn[data-count-collection] {
+      max-width: 100%; flex-wrap: wrap; white-space: normal;
+    }
+    .settings-danger .danger-btns .tbtn[data-count-collection] { min-width: min(190px, 100%); }
+    .settings-record-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .settings-record-count:empty { display: none; }
     .settings-admin-only, .settings-admin-section { display:contents; }
     .settings-note {
       font-size: 11px; color: var(--text-2);
@@ -9390,7 +9397,7 @@
             <select class="win-sel" id="logs-module-filter" onchange="setLogsModuleFilter(this.value)" title="Show one feed's audit trail, or both"></select>
             <span id="logs-admin-tools" style="display:none;margin-left:auto;gap:4px">
               <button class="tbtn" id="logs-del-sel-btn" onclick="openDeleteSelectedLogsConfirm()" disabled>Delete Selected</button>
-              <button class="tbtn" style="color:var(--red)" id="logs-del-all-btn" onclick="openDeleteAllLogsConfirm()">Delete All Logs</button>
+              <button class="tbtn" style="color:var(--red)" id="logs-del-all-btn" onclick="openDeleteAllLogsConfirm()" data-count-collection="snapshot_logs" data-count-log-module="balance-monitor" data-count-date-control="logs-module-filter"><span id="logs-del-all-label">Delete All Logs</span></button>
             </span>
             <span class="ui-text-micro" id="logs-viewonly-note" style="display:none;margin-left:auto;color:var(--text-3);font-style:italic">View only — deleting logs is restricted to admins.</span>
           </div>
@@ -9491,7 +9498,7 @@
             <span class="ui-text-micro" style="color:var(--text-2)">Every Possible Spam flag is retained here, including readings later marked Not Spam.</span>
             <input class="win-search" id="spamhist-search" type="search" placeholder="Search client..." autocomplete="off" spellcheck="false" oninput="spamHistSearchInput(this.value)" style="margin-left:auto">
             <button class="tbtn" onclick="exportSpamHistory()" title="Export the Flagged Spam History table to CSV">Export</button>
-            <button class="tbtn" style="color:var(--red)" onclick="openSpamHistWipeConfirm()" title="Delete all Flagged Spam History records">Delete All</button>
+            <button class="tbtn" style="color:var(--red)" id="spam-history-delete-all-btn" onclick="openSpamHistWipeConfirm()" title="Delete all Flagged Spam History records" data-count-collection="spam_history">Delete All</button>
           </div>
           <div class="lv-wrap">
             <table id="spamhist-tbl">
@@ -9773,7 +9780,7 @@
                   </section>
 
                   <section class="sms-bal-view" id="sms-bal-view-logs">
-                    <div class="fbar"><span class="sms-muted">Audit trail of SMS balance snapshots posted by slot. Clearing here removes log entries only — the snapshots themselves are deleted per row, or in Settings → SMS Danger Zone.</span><button class="tbtn" onclick="renderSmsBalanceLogs()">Refresh</button><button type="button" class="tbtn" id="sms-bal-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('sms-balance','SMS Balance')">Clear All Logs</button></div>
+                    <div class="fbar"><span class="sms-muted">Audit trail of SMS balance snapshots posted by slot. Clearing here removes log entries only — the snapshots themselves are deleted per row, or in Settings → SMS Danger Zone.</span><button class="tbtn" onclick="refreshSmsBalanceLogs()">Refresh</button><button type="button" class="tbtn" id="sms-bal-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('sms-balance','SMS Balance')" data-count-collection="snapshot_logs" data-count-log-module="sms-balance">Clear All Logs</button></div>
                     <div class="sms-bal-table-wrap"><table class="sms-bal-table"><thead><tr><th>Date</th><th>Slot</th><th>Posted At</th><th>Late By</th><th>Posted By</th><th class="num">Reseller Rows</th><th class="num">Wholesale Rows</th><th>Snapshot</th></tr></thead><tbody id="sms-bal-logs-tbody"></tbody></table></div>
                   </section>
 
@@ -9850,7 +9857,7 @@
               <input type="file" id="sms-csv-file" accept=".csv,text/csv" style="display:none" onchange="importSmsClientCsv(this.files[0]); this.value=''">
               <button class="tbtn" onclick="document.getElementById('sms-csv-file').click()">Import CSV</button>
               <button class="tbtn" onclick="exportSmsClientsCsv()">Export CSV</button>
-              <button class="tbtn sms-form-delete-btn" id="sms-delete-all-btn" onclick="deleteAllSmsClients()">Delete All</button>
+              <button class="tbtn sms-form-delete-btn" id="sms-delete-all-btn" onclick="deleteAllSmsClients()">Delete All <span id="sms-delete-all-count" class="settings-record-count"></span></button>
               </div>
             </div>
             <div class="sms-form-grid">
@@ -10563,7 +10570,7 @@
       <div class="view" id="view-stats-logs">
         <div class="groupbox" style="display:flex;flex-direction:column;flex:1;min-height:0">
           <div class="groupbox-title">Stats Snapshot Logs</div>
-          <div class="fbar"><span class="sms-muted">Persistent audit trail of hourly Stats snapshots, including the authenticated posting user. Deleting here removes log entries only — the saved hourly snapshots are not affected.</span><input id="st-search-logs" class="win-inp" placeholder="Search date, slot or posted by…" oninput="renderStatsSnapshotLogs()" style="width:230px;margin-left:auto"><button class="tbtn" onclick="refreshStatsSnapshotLogs()">Refresh</button><button type="button" class="tbtn" id="stats-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('stats','Stats')">Delete All Logs</button></div>
+          <div class="fbar"><span class="sms-muted">Persistent audit trail of hourly Stats snapshots, including the authenticated posting user. Deleting here removes log entries only — the saved hourly snapshots are not affected.</span><input id="st-search-logs" class="win-inp" placeholder="Search date, slot or posted by…" oninput="renderStatsSnapshotLogs()" style="width:230px;margin-left:auto"><button class="tbtn" onclick="refreshStatsSnapshotLogs()">Refresh</button><button type="button" class="tbtn" id="stats-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('stats','Stats')" data-count-collection="snapshot_logs" data-count-log-module="stats">Delete All Logs</button></div>
           <div class="lv-wrap"><table><thead><tr><th>Date</th><th>Slot</th><th>Posted At</th><th>Late By</th><th>Posted By</th><th style="text-align:right">Rows</th></tr></thead><tbody id="stats-logs-tbody"></tbody></table></div>
           <div class="sms-muted" id="stats-logs-count">No Stats logs yet.</div>
         </div>
@@ -10683,9 +10690,9 @@
               <button type="button" class="tbtn" onclick="refreshStatsDailyLogs()">Refresh</button>
               <div class="daily-log-month-actions" role="group" aria-label="Delete Daily Traffic logs by traffic month">
                 <input id="stats-daily-logs-month" class="win-inp" type="month" data-premium-date aria-label="Daily Traffic log month" style="width:150px" disabled>
-                <button type="button" class="tbtn" id="stats-daily-logs-delete-month-btn" style="color:var(--red)" onclick="openDeleteLogsForMonthConfirm('daily-traffic')" disabled>Delete Month Logs</button>
+                <button type="button" class="tbtn" id="stats-daily-logs-delete-month-btn" style="color:var(--red)" onclick="openDeleteLogsForMonthConfirm('daily-traffic')" data-count-collection="snapshot_logs" data-count-log-module="daily-traffic" data-count-filter="selected-month" data-count-date-control="stats-daily-logs-month" disabled>Delete Month Logs</button>
               </div>
-              <button type="button" class="tbtn" id="stats-daily-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('daily-traffic','Daily Traffic')">Delete All Logs</button>
+              <button type="button" class="tbtn" id="stats-daily-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('daily-traffic','Daily Traffic')" data-count-collection="snapshot_logs" data-count-log-module="daily-traffic">Delete All Logs</button>
             </div>
             <div class="tab-content" style="flex:1;display:flex;flex-direction:column;min-height:0;padding:4px">
               <div class="lv-wrap"><table><thead><tr><th>Traffic Date</th><th>Posted At</th><th>Posted By</th><th style="text-align:right">Rows</th><th>Actions</th></tr></thead><tbody id="stats-daily-logs-tbody"></tbody></table></div>
@@ -10815,8 +10822,18 @@
                 <div class="vos-stats-panel" id="vos-stats-panel-good" role="tabpanel" aria-labelledby="vos-stats-tab-good"><div class="vos-stats-meta">ASR of 21 and above.</div><div class="vos-stats-table-shell"><div class="lv-wrap"><table class="vos-stats-table"><thead><tr><th>Client / Mapping Gateway</th><th>Destination / Area Name</th><th class="num">Total Calls</th><th class="num">Fail</th><th class="num">Success</th><th class="num">Answered</th><th class="num">ASR %</th><th class="num">ACD (min)</th><th class="num">Avg Call Duration Sum (sec)</th><th class="num">Total Call Time (sec)</th><th>ASR Class</th><th>ACD Band</th><th class="num">Total Calls vs Past Hr</th><th title="A note pinned to this Mapping Gateway + Area Name. It stays until someone clears it.">Remarks</th></tr></thead><tbody id="vos-stats-tbody-good"></tbody></table></div></div></div>
                 <div class="vos-stats-panel" id="vos-stats-panel-stopped" role="tabpanel" aria-labelledby="vos-stats-tab-stopped"><div class="vos-stats-meta">Routes seen in an earlier saved hour today but missing from the selected/latest hour. A route stays listed — with its Hours Stopped climbing — until it carries traffic again. Figures are from the last hour it ran.</div><div class="vos-stats-table-shell"><div class="lv-wrap"><table class="vos-stats-table"><thead><tr><th>Client / Mapping Gateway</th><th>Destination / Area Name</th><th title="The last saved hour this route carried traffic.">Last Seen</th><th class="num" title="Whole hours from Last Seen to the hour on screen.">Hours Stopped</th><th class="num">Previous Total Calls</th><th class="num">Previous Answered</th><th class="num">Previous ASR %</th><th class="num">Previous ACD (min)</th><th class="num">Previous Total Time (sec)</th><th title="Read from the saved hours after the one on screen: still absent, or the hour it came back.">Traffic Status</th><th title="A note pinned to this Mapping Gateway + Area Name. It stays until someone clears it.">Remarks</th></tr></thead><tbody id="vos-stats-tbody-stopped"></tbody></table></div></div></div>
 
-                <div class="vos-stats-panel" id="vos-stats-panel-logs" role="tabpanel" aria-labelledby="vos-stats-tab-logs"><div class="fbar"><span class="sms-muted">Persistent audit trail of hourly VOS Stats imports, including the authenticated processing user. Deleting here removes log entries only — the saved hourly snapshots are not affected.</span><button type="button" class="tbtn" onclick="refreshVosStatsLogs()">Refresh</button><button type="button" class="tbtn" id="vos-stats-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('vos-stats','VOS Stats')">Delete All Logs</button></div><div class="vos-stats-table-shell"><div class="lv-wrap"><table><thead><tr><th>Date</th><th>Hour</th><th>Processed At</th><th>Processed By</th><th>Filename</th><th>Worksheet</th><th class="num">Grouped Rows</th><th class="num">Source Rows</th></tr></thead><tbody id="vos-stats-logs-body"></tbody></table></div></div><div class="sms-muted" id="vos-stats-logs-count">No VOS Stats logs yet.</div></div>
-                <div class="vos-stats-panel vos-stats-settings" id="vos-stats-panel-settings" role="tabpanel" aria-labelledby="vos-stats-tab-settings"><div class="groupbox"><div class="groupbox-title settings-page-title">VOS Stats Settings</div><div class="settings-note">Hourly snapshots are stored separately from the existing VOIP Stats module, synchronized for signed-in operators, and cached in this browser for refresh/offline recovery.</div><div class="settings-note">Uploading the same hour again replaces that hour after confirmation.</div><div class="settings-danger"><div style="margin-bottom:5px">Delete every saved VOS hourly snapshot. Admin &amp; semi-admin.</div><button type="button" class="tbtn" id="vos-stats-delete-all-btn" style="color:var(--red)" onclick="clearVosStatsHistory()" data-count-collection="vos_stats_snapshots" data-count-label="VOS Stats snapshot">Delete ALL VOS Stats Snapshots</button></div></div></div>
+                <div class="vos-stats-panel" id="vos-stats-panel-logs" role="tabpanel" aria-labelledby="vos-stats-tab-logs"><div class="fbar"><span class="sms-muted">Persistent audit trail of hourly VOS Stats imports, including the authenticated processing user. Deleting here removes log entries only — the saved hourly snapshots are not affected.</span><button type="button" class="tbtn" onclick="refreshVosStatsLogs()">Refresh</button><button type="button" class="tbtn" id="vos-stats-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('vos-stats','VOS Stats')" data-count-collection="snapshot_logs" data-count-log-module="vos-stats">Delete All Logs</button></div><div class="vos-stats-table-shell"><div class="lv-wrap"><table><thead><tr><th>Date</th><th>Hour</th><th>Processed At</th><th>Processed By</th><th>Filename</th><th>Worksheet</th><th class="num">Grouped Rows</th><th class="num">Source Rows</th></tr></thead><tbody id="vos-stats-logs-body"></tbody></table></div></div><div class="sms-muted" id="vos-stats-logs-count">No VOS Stats logs yet.</div></div>
+                <div class="vos-stats-panel vos-stats-settings" id="vos-stats-panel-settings" role="tabpanel" aria-labelledby="vos-stats-tab-settings">
+                  <div class="groupbox">
+                    <div class="groupbox-title settings-page-title">VOS Stats Settings</div>
+                    <div class="settings-note">Hourly snapshots are stored separately from the existing VOIP Stats module, synchronized for signed-in operators, and cached in this browser for refresh/offline recovery.</div>
+                    <div class="settings-note">Uploading the same hour again replaces that hour after confirmation.</div>
+                    <div class="settings-danger">
+                      <div style="margin-bottom:5px">Delete every saved VOS hourly snapshot. Admin &amp; semi-admin.</div>
+                      <button type="button" class="tbtn" id="vos-stats-delete-all-btn" style="color:var(--red)" onclick="clearVosStatsHistory()" data-count-collection="vos_stats_snapshots" data-count-label="VOS Stats snapshot">Delete ALL VOS Stats Snapshots</button>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -10887,9 +10904,9 @@
                   <span class="sms-muted">Import history for VOS Daily Traffic. Log deletion preserves saved reports.</span>
                   <div class="daily-log-month-actions" role="group" aria-label="Delete VOS Daily Traffic logs by traffic month">
                     <input id="vos-daily-logs-month" class="win-inp" type="month" data-premium-date aria-label="VOS Daily Traffic log month" style="width:150px" disabled>
-                    <button type="button" class="tbtn" id="vos-daily-logs-delete-month-btn" style="color:var(--red)" onclick="openDeleteLogsForMonthConfirm('vos-daily-traffic')" disabled>Delete Month Logs</button>
+                    <button type="button" class="tbtn" id="vos-daily-logs-delete-month-btn" style="color:var(--red)" onclick="openDeleteLogsForMonthConfirm('vos-daily-traffic')" data-count-collection="snapshot_logs" data-count-log-module="vos-daily-traffic" data-count-filter="selected-month" data-count-date-control="vos-daily-logs-month" disabled>Delete Month Logs</button>
                   </div>
-                  <button type="button" class="tbtn" id="vos-daily-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('vos-daily-traffic','VOS Daily Traffic')">Delete All Logs</button>
+                  <button type="button" class="tbtn" id="vos-daily-logs-wipe-btn" style="color:var(--red)" onclick="openDeleteModuleLogsConfirm('vos-daily-traffic','VOS Daily Traffic')" data-count-collection="snapshot_logs" data-count-log-module="vos-daily-traffic">Delete All Logs</button>
                 </div>
                 <div class="tab-content" style="flex:1;display:flex;flex-direction:column;min-height:0;padding:4px"><div class="lv-wrap"><table><thead><tr><th>Traffic Date</th><th>Processed At</th><th>Processed By</th><th>Filename</th><th class="num">Rows</th><th>Actions</th></tr></thead><tbody id="vos-daily-logs-tbody"></tbody></table></div></div>
                 <div class="sms-muted" id="vos-daily-logs-count">No VOS Daily Traffic logs yet.</div>
@@ -10926,7 +10943,7 @@
                     <div style="margin-bottom:6px">Delete a whole month for every operator, read straight from Firebase rather than from the 14 reports loaded here. Admin only.</div>
                     <div class="stats-daily-archive-row">
                       <input id="vos-daily-delete-month" class="win-inp" type="month" data-premium-date aria-label="VOS Daily Traffic month to delete">
-                      <button type="button" class="tbtn" id="vos-daily-delete-month-btn" style="color:var(--red)" onclick="deleteVosDailyMonth()" title="Delete every VOS Daily Traffic report in this month">Delete Month</button>
+                      <button type="button" class="tbtn" id="vos-daily-delete-month-btn" style="color:var(--red)" onclick="deleteVosDailyMonth()" title="Delete every VOS Daily Traffic report in this month" data-count-collection="vos_daily_traffic" data-count-filter="selected-month" data-count-date-control="vos-daily-delete-month">Delete Month</button>
                     </div>
                     <div class="stats-daily-archive-note" style="margin-bottom:8px">The month just gone unlocks on the 15th, once the 14-date comparison window has rolled clear of it. If the month has never been archived you are offered a copy first.</div>
                     <div style="margin-bottom:5px">Delete every saved VOS Daily Traffic date at once, for every operator. Admin only.</div>
@@ -11267,7 +11284,7 @@
           <div style="margin-bottom:6px">Delete a whole month, including dates the newest-14 window has already scrolled past. Admin only.</div>
           <div class="stats-daily-archive-row">
             <input id="stats-daily-delete-month" class="win-inp" type="month" data-premium-date aria-label="Daily Traffic month to delete">
-            <button type="button" class="tbtn" id="stats-daily-delete-month-btn" style="color:var(--red)" onclick="deleteStatsDailyMonth()" title="Delete every Daily Traffic report in this month">Delete Month</button>
+            <button type="button" class="tbtn" id="stats-daily-delete-month-btn" style="color:var(--red)" onclick="deleteStatsDailyMonth()" title="Delete every Daily Traffic report in this month" data-count-collection="stats_daily_traffic" data-count-filter="selected-month" data-count-date-control="stats-daily-delete-month">Delete Month</button>
           </div>
           <div class="stats-daily-archive-note" style="margin-bottom:8px">The month just gone unlocks on the 15th, once the 14-date comparison window has rolled clear of it. If the month has never been archived you are offered a copy first.</div>
           <div style="margin-bottom:5px">Delete every saved Daily Traffic date at once. Admin only.</div>
@@ -11916,7 +11933,7 @@ window.addEventListener('unhandledrejection', function(e) {
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {
   getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
-  collection, addDoc, getDocs, getDoc, setDoc, doc, deleteDoc,
+  collection, addDoc, getDocs, getDocsFromServer, getDoc, setDoc, doc, deleteDoc,
   query, orderBy, where, onSnapshot, Timestamp, writeBatch, limit, deleteField, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import {
@@ -13202,8 +13219,11 @@ function openSmsForm() {
    LOADING / TOAST / STATUS
 ════════════════════════════════════════════════ */
 const setLoading = (on, msg='Loading…') => {
-  document.getElementById('loading').classList.toggle('on', on);
+  const overlay = document.getElementById('loading');
+  const wasLoading = overlay.classList.contains('on');
+  overlay.classList.toggle('on', on);
   document.getElementById('loading-msg').textContent = msg;
+  if (wasLoading && !on) refreshVisibleSettingsCounts(true);
 };
 function toast(msg, type='', ms=3500) {
   const t=document.createElement('div'); t.className=`toast ${type}`; t.textContent=msg;
@@ -17917,130 +17937,169 @@ function applyModuleAccess(){
   }
 }
 
-/* Settings danger-button counts are fetched lazily so ordinary app startup does
-   not scan destructive collections. While hovered, each button temporarily
-   replaces its normal action label with the number of records it will affect. */
-function localSettingsDataCount(collectionName, filterName = '', button = null) {
-  const todayOnly = list => (list || []).filter(item => !filterName || item?.session_date === todayStr()).length;
-  const selectedDate = filterName === 'selected-date'
-    ? document.getElementById(button?.dataset.countDateControl || '')?.value || ''
-    : '';
+/* Count the delete and clear actions currently in view. These are saved totals
+   before any keep-range choices the operator makes in a confirmation dialog. */
+const SETTINGS_COUNT_BUTTON = 'button[data-count-collection]';
+const settingsCountRequests = new WeakMap();
+const visibleSettingsCountButtons = new Set();
+
+function settingsCountScope(button) {
+  const { countCollection:collectionName, countFilter:filter = '', countDateControl:control, countLogModule = '' } = button.dataset;
+  const selected = control ? document.getElementById(control)?.value || '' : '';
+  const date = filter === 'today' ? todayStr()
+    : filter === 'previous-stats-day' ? statsPreviousDayDate : selected;
+  const month = filter === 'selected-month' ? statsDailyMonthBounds(selected) : null;
+  const logModule = countLogModule === 'balance-monitor' && selected ? selected : countLogModule;
+  return { collectionName, filter, date, month, logModule, key:[currentUserUid, collectionName, filter, date, logModule].join('|') };
+}
+
+function localSettingsDataCount({collectionName, filter, date, month}) {
+  const dateCount = list => list.filter(item => {
+    if (month) return item?.session_date >= month.start && item.session_date < month.end;
+    return !filter || item?.session_date === date;
+  }).length;
   const counts = {
-    snapshots: () => todayOnly(todaySnaps),
-    tritel_snapshots: () => todayOnly(tritelSnaps),
+    snapshots: () => dateCount(todaySnaps),
+    tritel_snapshots: () => dateCount(tritelSnaps),
     critical_history: () => _critHits instanceof Map ? _critHits.size : 0,
     recovery_history: () => _recovHits instanceof Map ? _recovHits.size : 0,
     spam_history: () => _spamFlagHistory instanceof Map ? _spamFlagHistory.size : 0,
     no_threshold_history: () => _noThreshSeen instanceof Map ? _noThreshSeen.size : 0,
     usage_profiles: () => _profileSamples instanceof Map ? _profileSamples.size : 0,
-    sms_balance_snapshots: () => todayOnly(smsBalanceTodaySnaps),
-    sms_balance_history: () => (smsBalanceHistory || []).length,
-    sms_balance_recovery: () => (smsBalanceRecoveryHistory || []).length,
-    sms_balance_no_threshold: () => (smsBalanceNoThreshold || []).length,
-    sms_balance_inactive_usage: () => (smsBalanceInactiveUsageHistory || []).length,
-    stats_snapshots: () => filterName === 'previous-stats-day' ? (statsPreviousDaySnaps || []).length : (statsTodaySnaps || []).length,
-    stats_daily_traffic: () => selectedDate ? (statsDailyHistory || []).filter(day => day?.session_date === selectedDate).length : (statsDailyHistory || []).length,
-    vos_stats_snapshots: () => (vosStatsSnapshots || []).length,
-    vos_daily_traffic: () => selectedDate ? (vosDailyHistory || []).filter(day => day?.session_date === selectedDate).length : (vosDailyHistory || []).length,
+    sms_balance_snapshots: () => dateCount(smsBalanceTodaySnaps),
+    sms_balance_history: () => smsBalanceHistory.length,
+    sms_balance_recovery: () => smsBalanceRecoveryHistory.length,
+    sms_balance_no_threshold: () => smsBalanceNoThreshold.length,
+    sms_balance_inactive_usage: () => smsBalanceInactiveUsageHistory.length,
+    stats_snapshots: () => filter === 'previous-stats-day' ? statsPreviousDaySnaps.length : statsTodaySnaps.length,
+    stats_daily_traffic: () => dateCount(statsDailyHistory),
+    vos_stats_snapshots: () => vosStatsSnapshots.length,
+    vos_daily_traffic: () => dateCount(vosDailyHistory)
   };
   return counts[collectionName]?.() ?? 0;
 }
 
-/* Destructive settings controls reveal the exact scope while hovered, then
-   return to their concise action labels. Keeping the original label in data
-   also makes an asynchronous count safe when the pointer has already left. */
-function settingsCountButtonText(button, count) {
-  const unit = button.dataset.countLabel || 'record';
-  return `Delete ${count.toLocaleString()} ${unit}${count === 1 ? '' : 's'}`;
-}
-
-function showSettingsCountButtonText(button) {
-  if (button?.dataset.countPointerInside !== 'true') return;
-  const cachedCount = Number(button.dataset.countValue);
-  button.textContent = Number.isFinite(cachedCount)
-    ? settingsCountButtonText(button, cachedCount)
-    : 'Checking record count…';
-}
-
-function restoreSettingsCountButtonText(button) {
-  if (!button) return;
-  button.dataset.countPointerInside = 'false';
-  if (button.dataset.countDefaultLabel) button.textContent = button.dataset.countDefaultLabel;
-}
-
-function settingsCountQueryKey(button) {
-  const filterName = button?.dataset.countFilter || '';
-  const selectedDate = filterName === 'selected-date'
-    ? document.getElementById(button.dataset.countDateControl || '')?.value || ''
-    : '';
-  return `${button?.dataset.countCollection || ''}|${filterName}|${selectedDate}`;
-}
-
-async function refreshSettingsCountButton(button) {
-  if (!button) return;
-  const queryKey = settingsCountQueryKey(button);
-  if (button.dataset.countQueryKey !== queryKey) {
-    button.dataset.countQueryKey = queryKey;
-    delete button.dataset.countValue;
-    delete button.dataset.countAt;
+async function refreshSettingsCountButton(button, force = false) {
+  const output = button.querySelector('.settings-record-count');
+  if (!output) return;
+  const scope = settingsCountScope(button);
+  const previous = settingsCountRequests.get(button);
+  if (button.disabled || button.getClientRects().length === 0 || (fbOk && !currentUserUid)) {
+    settingsCountRequests.delete(button);
+    output.textContent = '';
+    return;
   }
-  showSettingsCountButtonText(button);
-  if (button.dataset.countLoading === 'true') return;
-  const last = Number(button.dataset.countAt || 0);
-  if (last && Date.now() - last < 5000 && Number.isFinite(Number(button.dataset.countValue))) return;
-  button.dataset.countLoading = 'true';
-  const collectionName = button.dataset.countCollection;
-  const filterName = button.dataset.countFilter || '';
-  let count;
-  try {
-    if (filterName === 'previous-stats-day') {
-      count = localSettingsDataCount(collectionName, filterName, button);
-    } else if (fbOk) {
-      let target = collection(db, collectionName);
-      if (filterName === 'today') target = query(target, where('session_date', '==', todayStr()));
-      if (filterName === 'selected-date') {
-        const selectedDate = document.getElementById(button.dataset.countDateControl || '')?.value || '';
-        if (!selectedDate) {
-          count = 0;
-        } else {
-          target = query(target, where('session_date', '==', selectedDate));
-        }
-      }
-      if (count === undefined) {
-        const result = await getCountFromServer(target);
-        count = result.data().count;
-      }
-    } else {
-      count = localSettingsDataCount(collectionName, filterName, button);
-    }
-  } catch (error) {
-    count = localSettingsDataCount(collectionName, filterName, button);
-  } finally {
-    delete button.dataset.countLoading;
-    if (button.dataset.countQueryKey !== queryKey) {
-      if (button.dataset.countPointerInside === 'true') refreshSettingsCountButton(button);
+  if (!force && previous?.key === scope.key && (previous.loading || Date.now() - previous.at < 5000)) return;
+
+  const request = { key:scope.key, loading:true, at:0 };
+  settingsCountRequests.set(button, request);
+  const finish = text => {
+    if (settingsCountRequests.get(button) !== request) return;
+    if (settingsCountScope(button).key !== request.key) {
+      refreshSettingsCountButton(button);
       return;
     }
-    button.dataset.countValue = String(count ?? 0);
-    button.dataset.countAt = String(Date.now());
-    showSettingsCountButtonText(button);
+    request.loading = false;
+    request.at = Date.now();
+    output.textContent = text;
+  };
+  const { collectionName, filter, date, month } = scope;
+  if (filter === 'selected-date' && !date) { finish('(Select a date)'); return; }
+  if (filter === 'selected-month' && !month) { finish('(Select a month)'); return; }
+  if (filter === 'previous-stats-day' && !date) { finish('(No comparison date)'); return; }
+
+  if (!fbOk) {
+    finish(scope.logModule ? '(Count unavailable)' : '(' + localSettingsDataCount(scope).toLocaleString() + ' in this browser)');
+    return;
+  }
+  if (collectionName === 'vos_daily_traffic' && !filter) {
+    // This action deletes only the reports the VOS Daily Traffic tab has loaded.
+    finish('(' + vosDailyHistory.length.toLocaleString() + ' loaded)');
+    return;
+  }
+  if (!output.textContent || previous?.key !== scope.key) output.textContent = '(Checking count…)';
+  try {
+    let target = collection(db, collectionName);
+    if (month) target = query(target, where('session_date', '>=', month.start), where('session_date', '<', month.end));
+    else if (filter) target = query(target, where('session_date', '==', date));
+    const count = scope.logModule ? await countSnapshotLogs(target, scope.logModule, month)
+      : (await getCountFromServer(target)).data().count;
+    finish('(' + count.toLocaleString() + (filter ? ')' : ' total)'));
+  } catch {
+    finish('(Count unavailable)');
   }
 }
 
-document.querySelectorAll('button[data-count-collection]').forEach(button => {
-  button.dataset.countDefaultLabel = button.textContent.trim();
-});
-document.addEventListener('pointerover', event => {
-  const button = event.target.closest?.('button[data-count-collection]');
-  if (button && !button.contains(event.relatedTarget)) {
-    button.dataset.countPointerInside = 'true';
-    refreshSettingsCountButton(button);
+function snapshotLogFallsInMonth(log, bounds) {
+  const date = String(log.session_date || '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= bounds.start && date < bounds.end;
+}
+
+async function countSnapshotLogs(target, module, month) {
+  if (module === 'balance-monitor' || module === 'voip' || month) {
+    // Legacy VOIP logs lack a module field. Month + module has no composite index.
+    const { docs } = await getDocsFromServer(target);
+    return docs.filter(entry => {
+      const log = entry.data();
+      if (module === 'balance-monitor') return isBmLogModule(log);
+      if (module === 'voip') return snapshotLogModule(log) === module;
+      return log.module === module && snapshotLogFallsInMonth(log, month);
+    }).length;
   }
-}, true);
-document.addEventListener('pointerout', event => {
-  const button = event.target.closest?.('button[data-count-collection]');
-  if (button && !button.contains(event.relatedTarget)) restoreSettingsCountButtonText(button);
-}, true);
+  const result = await getCountFromServer(query(target, where('module', '==', module)));
+  return result.data().count;
+}
+
+function refreshVisibleSettingsCounts(force = false, collectionName = '') {
+  for (const button of visibleSettingsCountButtons) {
+    const collection = button.dataset.countCollection;
+    if (collectionName && collection !== collectionName) continue;
+    // Refresh full log reads on entry, scope changes, and after deletion.
+    if (!collectionName && collection === 'snapshot_logs') continue;
+    refreshSettingsCountButton(button, force);
+  }
+}
+
+function refreshSettingsCountsForDateControl(control) {
+  for (const button of visibleSettingsCountButtons) {
+    if (button.dataset.countDateControl === control.id) refreshSettingsCountButton(button);
+  }
+}
+
+function initSettingsRecordCounts() {
+  const observer = new IntersectionObserver(entries => {
+    for (const {target:button, isIntersecting} of entries) {
+      if (isIntersecting) {
+        visibleSettingsCountButtons.add(button);
+        refreshSettingsCountButton(button);
+      } else {
+        visibleSettingsCountButtons.delete(button);
+      }
+    }
+  });
+  const accessObserver = new MutationObserver(records => {
+    for (const {target:button} of records) {
+      if (visibleSettingsCountButtons.has(button)) refreshSettingsCountButton(button, true);
+    }
+  });
+  document.querySelectorAll(SETTINGS_COUNT_BUTTON).forEach(button => {
+    const output = document.createElement('span');
+    output.className = 'settings-record-count';
+    output.setAttribute('aria-live', 'polite');
+    button.append(' ', output);
+    observer.observe(button);
+    accessObserver.observe(button, {attributes:true, attributeFilter:['disabled']});
+  });
+  document.addEventListener('change', event => refreshSettingsCountsForDateControl(event.target));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    refreshVisibleSettingsCounts(true);
+    refreshVisibleSettingsCounts(true, 'snapshot_logs');
+  });
+  setInterval(() => {
+    if (!document.hidden) refreshVisibleSettingsCounts();
+  }, 60000);
+}
 
 function fmtDur(min){
   if (min < 60) return `${min} min`;
@@ -18274,8 +18333,8 @@ function renderLogs(){
   document.getElementById('logs-th-check').style.display      = admin ? '' : 'none';
   document.getElementById('logs-th-action').style.display     = admin ? '' : 'none';
   syncLogsModuleFilter();
-  const delAll = document.getElementById('logs-del-all-btn');
-  if (delAll) delAll.textContent = logsModuleFilter ? `Delete All ${logsFilterLabel()} Logs` : 'Delete All Logs';
+  const deleteLabel = document.getElementById('logs-del-all-label');
+  if (deleteLabel) deleteLabel.textContent = logsModuleFilter ? `Delete All ${logsFilterLabel()} Logs` : 'Delete All Logs';
 
   if (!fbOk){
     tbody.innerHTML = `<tr><td colspan="9" style="padding:16px;text-align:center;color:var(--text-3)">Logs require Firestore — unavailable in demo mode.</td></tr>`;
@@ -18501,9 +18560,8 @@ window.confirmDeleteLogs = async () => {
           const log = entry.data();
           if (log?.module !== scopeModule) return false;
           if (mode === 'module') return true;
-          const date = String(log.session_date || '');
-          if (mode === 'date') return date === scopeDate;
-          return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= monthBounds.start && date < monthBounds.end;
+          if (mode === 'date') return String(log.session_date || '') === scopeDate;
+          return snapshotLogFallsInMonth(log, monthBounds);
         })
         .map(entry => entry.id);
     }
@@ -18535,6 +18593,7 @@ window.confirmDeleteLogs = async () => {
       dropCachedLogs(log => deletedIds.has(log.id));
       renderActiveSnapshotLogViews();
     }
+    refreshVisibleSettingsCounts(true, 'snapshot_logs');
   }
 };
 
@@ -22604,7 +22663,7 @@ window.renderStatsSnapshotLogs=renderStatsSnapshotLogs;
 // Refresh re-reads this module's slice, not just the paint: the live listener
 // carries only the newest records across all modules, so repainting alone could
 // never bring a crowded-out snapshot log back.
-window.refreshStatsSnapshotLogs=async()=>{await ensureModuleLogs('stats',{force:true});renderStatsSnapshotLogs();};
+window.refreshStatsSnapshotLogs=async()=>{await ensureModuleLogs('stats',{force:true});renderStatsSnapshotLogs();refreshVisibleSettingsCounts(true, 'snapshot_logs');};
 function renderStatsDailyLogs(){
   const body=document.getElementById('stats-daily-logs-tbody'),count=document.getElementById('stats-daily-logs-count');if(!body)return;
   const rows=mergeSnapshotAuditRows('daily-traffic');
@@ -22623,7 +22682,7 @@ window.renderStatsDailyLogs=renderStatsDailyLogs;
 // Refresh re-reads this module's slice, not just the paint: the live listener
 // only carries the newest records across all modules, so repainting alone could
 // never bring a crowded-out import back.
-window.refreshStatsDailyLogs=async()=>{await ensureModuleLogs('daily-traffic',{force:true});renderStatsDailyLogs();};
+window.refreshStatsDailyLogs=async()=>{await ensureModuleLogs('daily-traffic',{force:true});renderStatsDailyLogs();refreshVisibleSettingsCounts(true, 'snapshot_logs');};
 window.deleteStatsDailyReport=async sessionDate=>{
   if(!canDeleteDailyTrafficDate()){toast('Only admins and semi-admins can delete Daily Traffic reports.','err');return;}
   // snapshot_logs deletion is admin-only in firestore.rules and a batch commits
@@ -22660,6 +22719,7 @@ function populateDailyDeleteDates(){
     ?dates.map(date=>`<option value="${escAttr(date)}">${esc(date)}</option>`).join('')
     :'<option value="">No saved dates</option>';
   if(keep&&dates.includes(keep))sel.value=keep;
+  if (sel.value !== keep) refreshSettingsCountsForDateControl(sel);
 }
 window.deleteStatsDailyReportFromSettings=()=>{
   const date=document.getElementById('stats-daily-delete-date')?.value||'';
@@ -22703,6 +22763,10 @@ window.renderSmsBalanceHistory=renderSmsBalanceHistory;
 window.renderSmsBalanceRecoveryHistory=renderSmsBalanceRecoveryHistory;
 window.renderSmsBalanceNoThreshold=renderSmsBalanceNoThreshold;
 window.renderSmsBalanceLogs=renderSmsBalanceLogs;
+window.refreshSmsBalanceLogs = () => {
+  renderSmsBalanceLogs();
+  refreshVisibleSettingsCounts(true, 'snapshot_logs');
+};
 function renderSmsBalanceModule() {
   populateSmsBalanceSlots(); loadSmsBalanceSettingsUi(); renderSmsBalanceSnapshotList(); renderSmsBalanceSummary();
   window.renderSmsBalanceAlerts(); window.renderSmsBalanceAll(); window.renderSmsBalanceManager(); renderSmsBalanceLogs(); renderSmsBalanceHistory(); renderSmsBalanceRecoveryHistory(); renderSmsBalanceNoThreshold(); renderSmsBalanceInactiveUsageHistory();
@@ -23156,6 +23220,7 @@ window.clearSmsBalanceHistory = async () => {
   try{if(fbOk)await deleteDoc(smsBalanceHistorySuppRef());}catch(error){/* non-fatal */}
   try{await wipeSmsBalanceCollection('sms_balance_history');toast('SMS Critical History cleared — it refills from the next client that crosses into Critical','ok',7000);}
   catch(error){smsBalanceHistory=backup;smsBalanceHistorySuppressed=suppBackup;saveSmsBalanceLocal();renderSmsBalanceHistory();toast('Could not clear SMS Critical History: '+error.message,'err',7000);}
+  finally { refreshVisibleSettingsCounts(true, 'sms_balance_history'); }
 };
 window.clearSmsBalanceRecoveryHistory = async () => {
   if(!isAdmin()){toast('Only admins can clear SMS history.','err');return;}
@@ -23164,6 +23229,7 @@ window.clearSmsBalanceRecoveryHistory = async () => {
   smsBalanceRecoveryHistory=[];saveSmsBalanceLocal();renderSmsBalanceRecoveryHistory();
   try{await wipeSmsBalanceCollection('sms_balance_recovery');toast('Removed from Critical History cleared — it refills from the next client that leaves Critical','ok',7000);}
   catch(error){smsBalanceRecoveryHistory=backup;saveSmsBalanceLocal();renderSmsBalanceRecoveryHistory();toast('Could not clear Removed from Critical History: '+error.message,'err',7000);}
+  finally { refreshVisibleSettingsCounts(true, 'sms_balance_recovery'); }
 };
 window.clearSmsBalanceNoThreshold = async () => {
   if(!isAdmin()){toast('Only admins can clear the list.','err');return;}
@@ -23171,6 +23237,7 @@ window.clearSmsBalanceNoThreshold = async () => {
   const backup=smsBalanceNoThreshold.slice();smsBalanceNoThreshold=[];saveSmsBalanceLocal();renderSmsBalanceNoThreshold();
   try{await wipeSmsBalanceCollection('sms_balance_no_threshold');toast('SMS No-Threshold History cleared — waiting for new entries','ok');}
   catch(error){smsBalanceNoThreshold=backup;saveSmsBalanceLocal();renderSmsBalanceNoThreshold();toast('Could not clear SMS No-Threshold History: '+error.message,'err',7000);}
+  finally { refreshVisibleSettingsCounts(true, 'sms_balance_no_threshold'); }
 };
 window.clearSmsBalanceInactiveUsageHistory = async () => {
   if(!isAdmin()){toast('Only admins can clear inactive usage history.','err');return;}
@@ -23178,6 +23245,7 @@ window.clearSmsBalanceInactiveUsageHistory = async () => {
   const backup=smsBalanceInactiveUsageHistory.slice();smsBalanceInactiveUsageHistory=[];saveSmsBalanceLocal();renderSmsBalanceInactiveUsageHistory();
   try{await wipeSmsBalanceCollection('sms_balance_inactive_usage');toast('Inactive w/ Usage History cleared — waiting for new entries','ok');}
   catch(error){smsBalanceInactiveUsageHistory=backup;saveSmsBalanceLocal();renderSmsBalanceInactiveUsageHistory();toast('Could not clear Inactive w/ Usage History: '+error.message,'err',7000);}
+  finally { refreshVisibleSettingsCounts(true, 'sms_balance_inactive_usage'); }
 };
 window.deleteSmsBalanceHistoryEntry = async key => {
   if(!isAdmin()){toast('Only admins can delete SMS critical history.','err');return;}
@@ -26029,6 +26097,8 @@ window.renderSmsClients = () => {
   if (!tbody) return;
   updateSmsDatalists();
   refreshSmsFilterOptions();
+  const deleteCount = document.getElementById('sms-delete-all-count');
+  if (deleteCount) deleteCount.textContent = '(' + smsClients.length.toLocaleString() + ' total)';
   const q = (document.getElementById('sms-search')?.value || '').trim();
   const fClient = (document.getElementById('sms-filter-client')?.value || '').trim();
   const fDest   = (document.getElementById('sms-filter-destination')?.value || '').trim();
@@ -27602,6 +27672,7 @@ window.deleteVosDailyReport=async sessionDate=>{
 };
 /* Mirrors populateDailyDeleteDates; renderVosDailyLogs calls it. */
 function populateVosDeleteDates(){
+  refreshVisibleSettingsCounts(false, 'vos_daily_traffic');
   const sel=document.getElementById('vos-daily-delete-date');
   if(!sel)return;
   const dates=vosSortedHistory().map(day=>day.session_date).filter(Boolean).reverse();
@@ -27610,6 +27681,7 @@ function populateVosDeleteDates(){
     ?dates.map(date=>`<option value="${escAttr(date)}">${stEsc(date)}</option>`).join('')
     :'<option value="">No saved dates</option>';
   if(keep&&dates.includes(keep))sel.value=keep;
+  if (sel.value !== keep) refreshSettingsCountsForDateControl(sel);
 }
 window.deleteVosDailyReportFromSettings=()=>{
   const date=document.getElementById('vos-daily-delete-date')?.value||'';
@@ -27911,9 +27983,7 @@ function vosStatsCloudSnapshot(entry) {
   const data=entry.data?entry.data():entry,processed=data.processed_at?.toDate?.();
   return {id:entry.id||data.id||vosStatsSnapshotDocId(data.session_date,data.time_slot),...data,processed_at:processed?processed.toISOString():data.processed_at,rows:(Array.isArray(data.rows)?data.rows:[]).map(vosStatsNormalizeRow)};
 }
-// The live listener below is the only reader of this collection; awaiting its
-// first delivery replaces the getDocs that used to fetch the same documents
-// immediately before it was attached.
+// Reuse the live listener's first delivery to load the recent snapshot rows.
 async function loadVosStatsCloud() {
   if(!fbOk)return;
   try{subscribeVosStatsCloud();await vosStatsCloudFirst;}
@@ -27923,7 +27993,7 @@ let vosStatsCloudUnsubscribe=null,vosStatsCloudFirst=null;
 function subscribeVosStatsCloud() {
   if(!fbOk||vosStatsCloudUnsubscribe)return;
   // Same rule as VOS Daily Traffic: an empty cache event is not an empty server.
-  try{vosStatsCloudFirst=new Promise(resolve=>{let settled=false;const first=()=>{if(!settled){settled=true;resolve();}};vosStatsCloudUnsubscribe=onSnapshot(query(collection(db,VOS_STATS_CLOUD_COLLECTION),orderBy('session_date','desc'),limit(VOS_STATS_CLOUD_LIMIT)),snapshot=>{if(snapshot.metadata?.fromCache&&!snapshot.docs.length){first();return;}vosStatsSnapshots=snapshot.docs.map(vosStatsCloudSnapshot).sort((a,b)=>`${a.session_date} ${a.time_slot}`.localeCompare(`${b.session_date} ${b.time_slot}`));const today=vosStatsSortedSnaps(),selected=today.find(s=>s.time_slot===vosStatsSelectedSlot)||today[today.length-1];vosStatsSelectedSlot=selected?.time_slot||'';saveVosStatsLocal();renderVosStats();first();},error=>{console.warn('VOS Stats subscription:',error);first();});});}
+  try{vosStatsCloudFirst=new Promise(resolve=>{let settled=false;const first=()=>{if(!settled){settled=true;resolve();}};vosStatsCloudUnsubscribe=onSnapshot(query(collection(db,VOS_STATS_CLOUD_COLLECTION),orderBy('session_date','desc'),limit(VOS_STATS_CLOUD_LIMIT)),snapshot=>{if(snapshot.metadata?.fromCache&&!snapshot.docs.length){first();return;}vosStatsSnapshots=snapshot.docs.map(vosStatsCloudSnapshot).sort((a,b)=>`${a.session_date} ${a.time_slot}`.localeCompare(`${b.session_date} ${b.time_slot}`));const today=vosStatsSortedSnaps(),selected=today.find(s=>s.time_slot===vosStatsSelectedSlot)||today[today.length-1];vosStatsSelectedSlot=selected?.time_slot||'';saveVosStatsLocal();renderVosStats();if(snapshot.docChanges().some(change=>change.type!=='modified'))refreshVisibleSettingsCounts(false, VOS_STATS_CLOUD_COLLECTION);first();},error=>{console.warn('VOS Stats subscription:',error);first();});});}
   catch(e){console.warn('subscribe VOS Stats:',e);}
 }
 function loadVosStatsLocal() {
@@ -28080,7 +28150,7 @@ function renderVosStatsLogs() {
 // Refresh re-reads this module's slice, not just the paint: the live listener
 // carries only the newest records across all modules, so repainting alone could
 // never bring a crowded-out import back.
-window.refreshVosStatsLogs=async()=>{await ensureModuleLogs('vos-stats',{force:true});renderVosStatsLogs();};
+window.refreshVosStatsLogs=async()=>{await ensureModuleLogs('vos-stats',{force:true});renderVosStatsLogs();refreshVisibleSettingsCounts(true, 'snapshot_logs');};
 async function deleteVosStatsCloudHistory() {
   if(!fbOk)return 0;const snapshot=await getDocs(collection(db,VOS_STATS_CLOUD_COLLECTION));let batch=writeBatch(db),pending=0,deleted=0;
   for(const entry of snapshot.docs){batch.delete(doc(db,VOS_STATS_CLOUD_COLLECTION,entry.id));pending++;deleted++;if(pending>=490){await batch.commit();batch=writeBatch(db);pending=0;}}
@@ -28126,15 +28196,18 @@ window.importVosStatsFile=async file=>{
     const status=document.getElementById('vos-stats-file-status');if(status){status.dataset.current='1';status.textContent=`${snapshot.filename} · ${sheetName} · ${fmt12(slot)} · ${parsed.length} grouped row(s)`;status.title=status.textContent;}const hourBox=document.getElementById('vos-stats-slot');if(hourBox)delete hourBox.dataset.userPicked;const persisted=saveVosStatsLocal();renderVosStats();
     let synced=false;if(fbOk){await setDoc(doc(db,VOS_STATS_CLOUD_COLLECTION,snapshot.id),{...snapshot,processed_at:Timestamp.fromDate(new Date(snapshot.processed_at))});await writeSnapshotLog({...snapshot,timestamp:new Date(snapshot.processed_at)},parsed.length,'vos-stats',{filename:snapshot.filename,sheet_name:sheetName,source_rows:parsed.reduce((sum,row)=>sum+vosNumber(row.source_rows),0)});synced=true;}
     toast(`VOS Stats saved for ${fmt12(slot)}: ${parsed.length} grouped row(s)${synced?' · synchronized':persisted?' · saved in this browser':' · browser storage is full'}`,synced||persisted?'ok':'err',8000);
-  }catch(e){toast('VOS Stats file could not be processed: '+e.message,'err',9000);}finally{setLoading(false);}
+  }catch(e){toast('VOS Stats file could not be processed: '+e.message,'err',9000);}
+  finally { setLoading(false); }
 };
 window.undoLastVosStatsSnapshot=async()=>{
   if(!canPostStats()){toast('Removing VOS Stats snapshots is restricted for this account.','err');return;}const snaps=vosStatsSortedSnaps();if(!snaps.length){toast('No VOS Stats snapshots to undo.','err');return;}const last=snaps[snaps.length-1],approved=await confirmPremiumAction({title:'Remove VOS Stats Hour',html:`Remove the <strong>${stEsc(fmt12(last.time_slot))}</strong> VOS Stats snapshot?`,label:'Remove'});if(!approved)return;
-  setLoading(true,'Removing VOS Stats snapshot…');try{if(fbOk)await deleteDoc(doc(db,VOS_STATS_CLOUD_COLLECTION,last.id||vosStatsSnapshotDocId(last.session_date,last.time_slot)));vosStatsSnapshots=vosStatsSnapshots.filter(s=>!(s.session_date===last.session_date&&s.time_slot===last.time_slot));vosStatsSelectedSlot=vosStatsSortedSnaps().slice(-1)[0]?.time_slot||'';saveVosStatsLocal();const status=document.getElementById('vos-stats-file-status');if(status){delete status.dataset.current;status.textContent='No hourly VOS file uploaded.';}renderVosStats();toast(`Removed the ${fmt12(last.time_slot)} VOS Stats snapshot.`,'ok');}catch(e){toast('VOS Stats snapshot could not be removed: '+e.message,'err',8000);}finally{setLoading(false);}
+  setLoading(true,'Removing VOS Stats snapshot…');try{if(fbOk)await deleteDoc(doc(db,VOS_STATS_CLOUD_COLLECTION,last.id||vosStatsSnapshotDocId(last.session_date,last.time_slot)));vosStatsSnapshots=vosStatsSnapshots.filter(s=>!(s.session_date===last.session_date&&s.time_slot===last.time_slot));vosStatsSelectedSlot=vosStatsSortedSnaps().slice(-1)[0]?.time_slot||'';saveVosStatsLocal();const status=document.getElementById('vos-stats-file-status');if(status){delete status.dataset.current;status.textContent='No hourly VOS file uploaded.';}renderVosStats();toast(`Removed the ${fmt12(last.time_slot)} VOS Stats snapshot.`,'ok');}catch(e){toast('VOS Stats snapshot could not be removed: '+e.message,'err',8000);}
+  finally { setLoading(false); }
 };
 window.clearVosStatsHistory=async()=>{
   if(!canPostStats()){toast('Deleting VOS Stats history is restricted for this account.','err');return;}const approved=await confirmPremiumAction({title:'Delete VOS Stats History',html:'Delete <strong>all saved VOS hourly snapshots</strong> for every operator?<br><br>This cannot be undone.',label:'Delete All'});if(!approved)return;
-  setLoading(true,'Deleting VOS Stats history…');try{const cloudDeleted=await deleteVosStatsCloudHistory();vosStatsSnapshots=[];vosStatsSelectedSlot='';try{localStorage.removeItem(VOS_STATS_LOCAL_KEY);}catch(e){}const status=document.getElementById('vos-stats-file-status');if(status){delete status.dataset.current;status.textContent='No hourly VOS file uploaded.';}renderVosStats();toast(`VOS Stats history deleted${cloudDeleted?` · ${cloudDeleted} shared snapshot${cloudDeleted===1?'':'s'}`:' from this browser'}.`,'ok');}catch(e){toast('VOS Stats history could not be deleted: '+e.message,'err',8000);}finally{setLoading(false);}
+  setLoading(true,'Deleting VOS Stats history…');try{const cloudDeleted=await deleteVosStatsCloudHistory();vosStatsSnapshots=[];vosStatsSelectedSlot='';try{localStorage.removeItem(VOS_STATS_LOCAL_KEY);}catch(e){}const status=document.getElementById('vos-stats-file-status');if(status){delete status.dataset.current;status.textContent='No hourly VOS file uploaded.';}renderVosStats();toast(`VOS Stats history deleted${cloudDeleted?` · ${cloudDeleted} shared snapshot${cloudDeleted===1?'':'s'}`:' from this browser'}.`,'ok');}catch(e){toast('VOS Stats history could not be deleted: '+e.message,'err',8000);}
+  finally { setLoading(false); }
 };
 function vosStatsExportDataset(){const baseHeaders=['Mapping Gateway','Area Name','Total Calls','Fail','Success','Answered','ASR %','ACD (min)','Average Call Duration Sum (sec)','Total Call Time (sec)','ASR Class','ACD Band','Total Calls vs Past Hour'],baseRows=vosStatsRowsWithComparison();if(vosStatsTab==='hourly'){const matrix=vosStatsHourlyMatrix(),headers=['Mapping Gateway','Area Name',...matrix.slots.flatMap(slot=>[`${slot} Total Calls`,`${slot} ASR %`,`${slot} ACD (min)`,`${slot} Total Call Time (sec)`]),'Day Total Calls','Day ASR %','Day ACD (min)','Day Total Call Time (sec)'];return{sheet:'Hourly',headers,rows:matrix.rows.map(item=>[item.identity.mapping_gateway,item.identity.area_name,...matrix.slots.flatMap(slot=>{const row=item.byHour[slot];return row?[row.total_calls,row.asr,row.acd,row.total_call_time_seconds]:['','','',''];}),item.total.total_calls,item.total.asr,item.total.acd,item.total.total_call_time_seconds])};}if(vosStatsTab==='stopped'){return{sheet:'Stopped',headers:['Mapping Gateway','Area Name','Last Seen','Hours Stopped','Total Calls','Answered','ASR %','ACD (min)','Total Call Time (sec)','Traffic Status','Remarks'],rows:vosStatsStoppedRows().map(r=>[r.mapping_gateway,r.area_name,r.last_seen,r.hours_stopped??'',r.total_calls,r.answered,r.asr,r.acd,r.total_call_time_seconds,r.resumed_slot?`Resumed ${fmt12(r.resumed_slot)}`:'Still stopped',statsRemarkText(vosStatsRemarkKey(r))])};}const rows=VOS_STATS_CLASSES.includes(vosStatsTab)?baseRows.filter(r=>r.cls===vosStatsTab):baseRows;return{sheet:vosStatsTab==='summary'?'Summary':'All Clients',headers:baseHeaders,rows:rows.map(r=>[r.mapping_gateway,r.area_name,r.total_calls,r.fail,r.success,r.answered,r.asr,r.acd,r.avg_call_duration_sum_seconds,r.total_call_time_seconds,r.cls,r.acdcls,r.attempt_change??''])};}
 window.exportVosStatsView=format=>{const data=vosStatsExportDataset();if(!data.rows.length){toast('No VOS Stats rows to export.','err');return;}const safe=`vos_stats_${vosStatsTab}_${todayStr()}_${vosStatsSelectedSlot||'latest'}`.replace(/:/g,'');if(format==='xlsx'&&window.XLSX){const book=XLSX.utils.book_new(),sheet=XLSX.utils.aoa_to_sheet([data.headers,...data.rows]);XLSX.utils.book_append_sheet(book,sheet,data.sheet.slice(0,31));XLSX.writeFile(book,`${safe}.xlsx`);}else{const csv=[data.headers,...data.rows].map(row=>row.map(value=>`"${String(value??'').replace(/"/g,'""')}"`).join(',')).join('\n'),url=URL.createObjectURL(new Blob([`\uFEFF${csv}`],{type:'text/csv;charset=utf-8'})),link=document.createElement('a');link.href=url;link.download=`${safe}.csv`;link.click();URL.revokeObjectURL(url);}toast(`Exported ${data.rows.length} VOS Stats row(s)`,'ok');};
@@ -31166,6 +31239,7 @@ async function loadStatsPreviousDaySnaps() {
     statsPreviousDayDate = candidates[0]?.session_date || '';
     statsPreviousDaySnaps = candidates.filter(entry => entry.session_date === statsPreviousDayDate);
   } catch(e) { console.warn('loadStatsPreviousDaySnaps:', e); }
+  finally { refreshVisibleSettingsCounts(false, 'stats_snapshots'); }
 }
 
 window.clearStatsPreviousDaySnapshots = async () => {
@@ -31692,6 +31766,7 @@ async function init(){
 mountSettingsViews();
 initPremiumSelects();
 initPremiumDates();
+initSettingsRecordCounts();
 let _appInitialized = false;
 if (auth) {
   onAuthStateChanged(auth, (user) => {
@@ -31711,6 +31786,8 @@ if (auth) {
       if (overlay)    overlay.style.display = 'none';
       if (userLabel)  userLabel.textContent = user.email;
       if (signOutBtn) signOutBtn.style.display = '';
+      refreshVisibleSettingsCounts(true);
+      refreshVisibleSettingsCounts(true, 'snapshot_logs');
       if (!_appInitialized) { _appInitialized = true; init(); }
       else {
         startHeartbeatCoordinator();
@@ -31727,6 +31804,8 @@ if (auth) {
       unsubscribeAllUsers();
       currentUserEmail = '';
       currentUserUid = '';
+      refreshVisibleSettingsCounts(true);
+      refreshVisibleSettingsCounts(true, 'snapshot_logs');
       announceFavoriteUser();
       statsVisibleClassificationColumns = new Set(STATS_CLASSIFICATION_COLUMNS.map(column => column.key));
       renderStatsColumnPicker();
